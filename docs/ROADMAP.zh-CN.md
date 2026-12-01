@@ -1,0 +1,114 @@
+[English](ROADMAP.md) · **简体中文** · [返回 README](../README.zh-CN.md) · [产品需求](PRD.zh-CN.md)
+
+<a name="roadmap"></a>
+
+# Azalea.nvim 路线图
+
+Azalea.nvim 处于 `v0.1` 实现前的规格与路线图阶段。本路线图记录计划中的产品发布。
+
+<a name="roadmap-overview"></a>
+
+## 版本总览
+
+| 版本 | 成果 | 首批目标 |
+| --- | --- | --- |
+| [v0.1](#v01) | 原生优先的编辑器、可恢复的安装脚本、锁定插件及 Base UI。 | Linux x86-64（glibc） |
+| [v0.2](#v02) | C/C++ 智能编辑、Git 工作流及全部 Tier-2 可选模块。 | Linux 参考目标 |
+| [v0.3](#v03) | 显式安装目录工具、外部前端与 TUI，以及参考单体仓库客户端。 | Linux 参考目标 |
+| [v1.0](#v10) | 完整语言覆盖、已验证的平台、校准后的预算及稳定约定。 | 已验证的 Linux 和 macOS 目标 |
+| [Future](#future) | 扩展平台和目录条目，并评估脱离实验阶段的 `ui2`。 | 以验证结果为准 |
+
+<a name="v01"></a>
+
+## v0.1 — 安装脚本、原生编辑器与 Base UI
+
+<a name="v01-deliverables"></a>
+
+### 交付项
+
+- 提供 POSIX `install.sh --check`、`--install` 和 `--restore <id>`。默认暂存后复制，提供 `--symlink`，并在仓库检出目录之外（默认 `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`）保留受影响的 XDG 配置、数据、状态和缓存目录的带时间戳备份。优先探测所选 Neovim 可执行文件，按需记录源码构建路径和旧版 Git 检出回退路径。
+- 基于 Neovim `0.12.0`，以 `0.12.6` 为参考版本。在 `lazy-lock.json` 中固定独立的 `folke/lazy.nvim` 和 Core 编辑与导航插件。将选定仓库检出到锁定 SHA（或针对一次性锁文件副本执行 `:Lazy restore`），按原始随附锁文件验证每个选定仓库的 `HEAD` SHA 和插件可加载性，允许未启用的 Tier-2/Tier-3 条目保持缺失。关闭启动时安装与更新检查。
+- 在 `lua/azalea/ui/` 添加 Base UI，包括 `nui.nvim` `0.4.0`、原生表格和日志缓冲区、`mini.input`、`fzf-lua` 及单行状态进度。提供默认纯键盘 SSH 操作和大文件阅读模式。
+- 提供 `:checkhealth azalea` 和隔离的 CI 验证，包括 shell 语法及 Neovim `0.12.0`、`0.12.6` 的配置启动。
+
+<a name="v01-exit-criteria"></a>
+
+### 验收条件
+
+- 验证暂存复制和符号链接安装，恢复原本存在与缺失的路径，并在部署前拒绝不兼容的可执行文件、拉取失败、SHA 不匹配和无法加载的插件。验证日常启动时的零网络 I/O 以及首次运行 `nvim .`。[安装脚本约定](PRD.zh-CN.md#installer-contract)
+- 验证刷新与调整尺寸后的树选中与展开状态、CJK 表格高亮和稳定的行选择、输入期间的实时日志，以及 Escape 只触发一次取消回调。[Base UI](PRD.zh-CN.md#base-ui)
+- 分开报告 PTY 仅复制 OSC 52 的证据与无头 CI 结果。测试代表性大缓冲区和纯文本阅读方式。[运行需求](PRD.zh-CN.md#operations)
+
+<a name="v02"></a>
+
+## v0.2 — C/C++ 智能编辑、Git 与 Tier-2 可选模块
+
+<a name="v02-deliverables"></a>
+
+### 交付项
+
+- 固定 `nvim-treesitter` 及其文本对象的 `main` 版本。独立于编辑器暂存兼容的解析器和查询，使编辑时无需 `tree-sitter-cli`。
+- 通过 `nvim-lspconfig` 使用原生 `vim.lsp.config` 与 `vim.lsp.enable`，首次 LSP 初始化前注册 `blink.cmp` 补全能力，并通过 `conform.nvim` 显式格式化。默认用 `clangd`，项目可显式启用 `ccls -v=-2`，并保持 `autoformat = false`。
+- 使用 `gitsigns.nvim` 处理缓冲区变更块，使用 `vim-fugitive` 处理仓库工作流。交付全部 Tier-2 可选模块，即 **12 个仓库和 4 个同仓 `mini.nvim` 模块**，默认关闭所有开关。
+
+<a name="v02-exit-criteria"></a>
+
+### 验收条件
+
+- 在编辑环境没有 `tree-sitter-cli` 时加载 C++ 解析器和查询。验证真实 C/C++ 工作树，包括源码树外的编译数据库、在首次 LSP `initialize` 请求前注册补全能力并在初始化后验证补全、格式化程序的文件名发现，以及保存时不自动格式化。[工具链需求](PRD.zh-CN.md#toolchains)
+- 验证单一职责、Tier-2 默认关闭、全局 `PATH` 保持原值，以及补全与增强 diff 不隐式下载原生组件。分别测量冷启动、热启动、首次检索和首次语言操作。[插件矩阵](PRD.zh-CN.md#plugin-matrix)
+
+<a name="v03"></a>
+
+## v0.3 — 外部工具与单体仓库前端
+
+<a name="v03-deliverables"></a>
+
+### 交付项
+
+- 提供 `install.sh --tools <id>` 和解耦且默认关闭的 Tier-3 目录。在插件管理器的数据目录之外安装外部二进制并检出仓库。
+- 集成显式绑定 `gh_cmd` 的 `octo.nvim`、在空会话中用 `:Leet` 启动的 `leetcode.nvim`，以及通过原生 `:terminal` 启动的 `lazygit`。将 `plenary.nvim` 隔离在 Tier 3。
+- 在 `clients/nvim/` 添加参考单体仓库控制客户端，通过经验证的 `dir` 加载。用树面板、多语言表格和流式日志验证 `lua/azalea/ui/`。通过客户端 `setup()` 注入样式和状态回调。
+
+<a name="v03-exit-criteria"></a>
+
+### 验收条件
+
+- 拒绝逃出允许范围的 `subdir` 路径和符号链接，在通过 `dir` 挂载前验证外部检出目录的固定 `HEAD` 提交，验证客户端运行时文件和帮助标签，并使用可移植的依赖独立运行客户端。[客户端打包约定](PRD.zh-CN.md#req-fe-01)
+- 验证启动和 `:checkhealth azalea` 均启动 0 个守护进程、健康探测受超时约束且凭据隔离。实际前端检查与离线契约测试分开报告。[前端运行约定](PRD.zh-CN.md#req-fe-02)
+
+<a name="v10"></a>
+
+## v1.0 — 语言覆盖、平台验证与稳定约定
+
+<a name="v10-deliverables"></a>
+
+### 交付项
+
+- 验证 C/C++、Go、Lua、Python、Markdown、Rust、Shell 和 YAML/JSON/TOML。检查遵循项目配置的工具绑定以及单一诊断来源。
+- 发布已验证 Linux 和 macOS 目标的跨平台与 glibc 兼容性矩阵。覆盖兼容的 Linux 预编译版本和旧 glibc 目标上从源码构建的 Neovim。
+- 校准启动与 SSH 字节预算，增加 `nui.nvim` 树和多语言表格的依赖升级回归检查，并稳定 `install.sh`、`lua/azalea/local.lua` 和 `lua/azalea/ui/` 约定。
+
+<a name="v10-exit-criteria"></a>
+
+### 验收条件
+
+- 记录可复现的启动与 SSH 测量结果，包括 Neovim 构建版本、运行环境、缓存条件和终端场景。以 `nvim --clean` 比较启动耗时，为代表性操作设定 SSH 字节预算。[验证策略](PRD.zh-CN.md#req-ops-03)
+- 在已验证目标上检查锁定安装与恢复、真实语言工具和适用的 PTY 场景。升级 Base UI 依赖之前，重新检查同级树节点行查找、尺寸调整和多语言表格字节范围。记录不可用的版本或环境及原因。[Base UI](PRD.zh-CN.md#base-ui)
+
+<a name="future"></a>
+
+## Future — 扩展平台与目录条目
+
+<a name="future-deliverables"></a>
+
+### 交付项
+
+- 验证更多平台，并评估 `vim-dadbod-ui`、`kulala.nvim` 和 AI CLI 桥接等目录条目。
+- 在 Neovim `ui2` 脱离实验阶段后进行评估。
+
+<a name="future-exit-criteria"></a>
+
+### 验收条件
+
+- 将相同的兼容性、锁定安装、恢复与前端隔离标准应用于新支持的目标和条目。任何默认设置变更之前，依据 Base UI 和 SSH 预算评估 `ui2`。[产品需求](PRD.zh-CN.md)

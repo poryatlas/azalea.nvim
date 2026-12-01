@@ -1,0 +1,114 @@
+**English** · [简体中文](ROADMAP.zh-CN.md) · [Back to README](../README.md) · [PRD](PRD.md)
+
+<a name="roadmap"></a>
+
+# Azalea.nvim Roadmap
+
+Azalea.nvim is in the specification and roadmap phase before `v0.1` implementation. This roadmap tracks planned product releases.
+
+<a name="roadmap-overview"></a>
+
+## Release Overview
+
+| Release | Outcome | Initial target |
+| --- | --- | --- |
+| [v0.1](#v01) | A native-first editor, reversible installer, locked plugins, and Base UI. | Linux x86-64 with glibc |
+| [v0.2](#v02) | C/C++ intelligence, Git workflows, and all Tier-2 opt-ins. | Linux reference target |
+| [v0.3](#v03) | Explicit catalog provisioning, external frontends and TUIs, and a reference monorepo client. | Linux reference target |
+| [v1.0](#v10) | Full language coverage, qualified platforms, calibrated budgets, and stable contracts. | Verified Linux and macOS targets |
+| [Future](#future) | Additional platforms, catalog entries, and evaluation of non-experimental `ui2`. | Subject to qualification |
+
+<a name="v01"></a>
+
+## v0.1 — Installer, Native Editor, and Base UI
+
+<a name="v01-deliverables"></a>
+
+### Deliverables
+
+- Ship POSIX `install.sh --check`, `--install`, and `--restore <id>`. Default to staged copy, offer `--symlink`, and keep timestamped backups of the affected XDG config, data, state, and cache directories outside the repository checkout (under `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`). Probe the selected Neovim executable first and document the source-build path and older-Git checkout fallback when needed.
+- Build on Neovim `0.12.0` with `0.12.6` as the reference. Pin standalone `folke/lazy.nvim` and Core editing and navigation plugins in `lazy-lock.json`. Populate selected repositories at their locked SHAs (or run `:Lazy restore` against a disposable lock copy), verify every selected `HEAD` SHA and plugin loadability against the original shipped lock, and allow unselected Tier-2/Tier-3 entries to remain absent. Disable startup installs and update checks.
+- Add Base UI under `lua/azalea/ui/` with `nui.nvim` `0.4.0`, native table and log buffers, `mini.input`, `fzf-lua`, and single-line status progress. Ship keyboard-only SSH defaults and the large-file reading tier.
+- Add `:checkhealth azalea` and isolated CI coverage for shell syntax and Neovim config startup on `0.12.0` and `0.12.6`.
+
+<a name="v01-exit-criteria"></a>
+
+### Exit Criteria
+
+- Exercise staged copy and symlink installs, restore both existing and initially absent paths, and reject incompatible executables, failed fetches, mismatched SHAs, and unloadable plugins before publication. Verify zero network I/O at ordinary startup and first-launch `nvim .`. [Installer contract](PRD.md#installer-contract)
+- Verify tree selection and expansion after refresh and resize, CJK table highlights and stable row selection, live logs while a prompt is open, and a single Escape cancellation callback. [Base UI](PRD.md#base-ui)
+- Report PTY copy-only OSC 52 evidence separately from headless CI results. Exercise representative large buffers and the plain-read path. [Operational requirements](PRD.md#operations)
+
+<a name="v02"></a>
+
+## v0.2 — C/C++ Intelligence, Git, and Tier-2 Opt-Ins
+
+<a name="v02-deliverables"></a>
+
+### Deliverables
+
+- Pin `nvim-treesitter` and its text objects on `main`. Stage compatible parsers and queries independently of the editor, so editing has zero `tree-sitter-cli` runtime requirement.
+- Add native `vim.lsp.config` and `vim.lsp.enable` with `nvim-lspconfig`, `blink.cmp` capabilities before the first LSP initialization, and explicit formatting through `conform.nvim`. Default to `clangd`, with project opt-in to `ccls -v=-2`, and keep `autoformat = false`.
+- Add `gitsigns.nvim` for buffer hunks and `vim-fugitive` for repository workflows. Ship all Tier-2 opt-ins, **12 repositories and 4 same-repo `mini.nvim` modules**, with all flags off by default.
+
+<a name="v02-exit-criteria"></a>
+
+### Exit Criteria
+
+- Load the C++ parser and queries without `tree-sitter-cli` in the editing environment. Check real C/C++ worktrees, including an out-of-tree compilation database, completion capabilities registered before the first LSP `initialize` request and completion verified after initialization, formatter filename discovery, and saving without formatting. [Toolchain requirements](PRD.md#toolchains)
+- Verify single ownership, inactive Tier-2 flags, no global `PATH` mutation, and no implicit native downloads for completion or enhanced diff. Measure cold and warm startup, the first picker, and the first language action separately. [Plugin matrix](PRD.md#plugin-matrix)
+
+<a name="v03"></a>
+
+## v0.3 — External Tools and Monorepo Frontends
+
+<a name="v03-deliverables"></a>
+
+### Deliverables
+
+- Ship `install.sh --tools <id>` and the decoupled, default-off Tier-3 catalog. Provision external binaries and checkouts outside the plugin manager's data directory.
+- Integrate `octo.nvim` with explicit `gh_cmd`, `leetcode.nvim` with `:Leet` on an empty session, and `lazygit` through native `:terminal`. Isolate `plenary.nvim` to Tier 3.
+- Add a reference monorepo control client under `clients/nvim/` loaded through a verified `dir`. Exercise `lua/azalea/ui/` with tree panes, multilingual tables, and streaming logs. Inject styling and status callbacks through client `setup()`.
+
+<a name="v03-exit-criteria"></a>
+
+### Exit Criteria
+
+- Reject escaping `subdir` paths and symlinks, verify the pinned external checkout `HEAD` commit before mounting `dir`, verify client runtime files and help tags, and run the client independently with its portable dependencies. [Client package contract](PRD.md#req-fe-01)
+- Verify zero daemons at startup and in `:checkhealth azalea`, bounded health probes, and isolated credentials. Report live frontend checks separately from offline contract tests. [Frontend runtime contract](PRD.md#req-fe-02)
+
+<a name="v10"></a>
+
+## v1.0 — Language Coverage, Platform Qualification, and Stable Contracts
+
+<a name="v10-deliverables"></a>
+
+### Deliverables
+
+- Qualify C/C++, Go, Lua, Python, Markdown, Rust, Shell, and YAML/JSON/TOML. Verify project-aware bindings and single diagnostic ownership.
+- Publish a cross-platform and glibc qualification matrix for verified Linux and macOS targets. Cover compatible Linux prebuilts and source-built Neovim on older-glibc targets.
+- Calibrate startup and SSH byte budgets, add dependency upgrade gates for `nui.nvim` tree and multilingual table regressions, and stabilize the `install.sh`, `lua/azalea/local.lua`, and `lua/azalea/ui/` contracts.
+
+<a name="v10-exit-criteria"></a>
+
+### Exit Criteria
+
+- Record reproducible startup and SSH measurements with the Neovim build, runner, cache conditions, and terminal scenario. Compare startup with `nvim --clean` and budget the SSH bytes for representative operations. [Verification policy](PRD.md#req-ops-03)
+- On qualified targets, verify locked installation and restore, actual language tooling, and the relevant PTY scenarios. Recheck sibling tree row lookup, resize, and multilingual table byte ranges before any Base UI dependency upgrade. Report unavailable versions or environments with reasons. [Base UI](PRD.md#base-ui)
+
+<a name="future"></a>
+
+## Future — Extended Platforms and Catalog Entries
+
+<a name="future-deliverables"></a>
+
+### Deliverables
+
+- Qualify additional platforms and evaluate catalog entries such as `vim-dadbod-ui`, `kulala.nvim`, and AI CLI bridges.
+- Evaluate Neovim `ui2` when it is no longer experimental.
+
+<a name="future-exit-criteria"></a>
+
+### Exit Criteria
+
+- Apply the same compatibility, locked install, restore, and frontend isolation criteria to newly supported targets and entries. Evaluate `ui2` against the Base UI and SSH budgets before any default change. [Product requirements](PRD.md)

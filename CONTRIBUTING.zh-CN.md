@@ -1,0 +1,131 @@
+<a name="contributing"></a>
+
+# azalea.nvim 贡献指南
+
+[English](CONTRIBUTING.md) · **简体中文** · [返回 README](README.zh-CN.md)
+
+<a name="contributing-hooks"></a>
+
+## 本地 Git 钩子
+
+在仓库根目录启用钩子。每个克隆只需配置一次。
+
+```sh
+git config --local core.hooksPath .githooks
+```
+
+- `.githooks/pre-commit` 验证作者和提交者身份，运行 `git diff --cached --check`，并检查暂存新增与类型变更中的禁止路径和敏感信息（包含加密的 PKCS#8 私钥）。
+- `.githooks/commit-msg` 校验严格 UTF-8 并检查 Conventional Commits 1.0 格式，标题最多 100 个 Unicode 字符，建议 72 个以内。`Merge `、`Revert `、`fixup! ` 和 `squash! ` 前缀通过 UTF-8 和 100 字符上限检查后可跳过格式检查。
+- `.githooks/pre-push` 禁止所有分支上的非快进更新（强制推送），无条件禁止删除 `refs/heads/main` 和 `refs/heads/master`，并阻止直接推送到 `refs/heads/main` 和 `refs/heads/master`。仅维护者极少数初始化或发布维护可使用钩子覆盖项 `AZALEA_ALLOW_MAIN=1` 对 `main` 或 `master` 执行快进更新。
+
+<a name="contributing-branches"></a>
+
+## 主题分支与分支保护
+
+在独立主题分支或该分支上的隔离 `git worktree` 开发。从 `origin/main` 创建分支，按变更内容命名，例如 `feat/installer-restore`、`fix/ssh-clipboard` 或 `docs/contributor-guide`。发起以 `main` 为目标的拉取请求。不要在 `main` 或 `master` 上直接开发或推送，禁止强制推送。
+
+通过审查和 CI 后，采用 **Squash and merge** 或 **Rebase and merge**。合并后的提交标题应符合下文的提交规范。
+
+保护 `main`，以及存在的 `master`。要求通过拉取请求合并、获得审查批准、通过 CI 并保持线性历史。禁止强制推送和删除分支，并对管理员应用同样规则。
+
+<a name="contributing-identity"></a>
+
+## 作者与提交者身份
+
+将 `user.name` 和 `user.email` 设为你希望公开的身份。如需隐藏个人地址，使用仓库托管平台提供的隐私提交地址。钩子拒绝空白或占位身份、`root`，以及仅在主机本地有效或保留占位的地址（`@localhost`、`.localhost`、`.localdomain`、`.local`、`.invalid` 与 `@example.{com,org,net}`）。
+
+在 `~/.gitconfig` 中使用 `includeIf`，将设置限定到你的检出目录。将示例路径替换为实际的克隆位置。
+
+```gitconfig
+[includeIf "gitdir:~/src/azalea.nvim/"]
+    path = ~/.gitconfig-azalea
+```
+
+在被包含的文件中设置身份及可选的 `azalea.allowedEmailPattern`，也可通过 `git config --local --edit` 为单个克隆设置。钩子对作者和提交者使用同一生效规则。
+
+提交前检查生效的身份。可选用 SSH 或 GPG 为提交签名。
+
+```sh
+git var GIT_AUTHOR_IDENT
+git var GIT_COMMITTER_IDENT
+```
+
+<a name="contributing-files"></a>
+
+## 本地文件与凭据
+
+- 本地覆盖不纳入 Git，包括 `lua/azalea/local.lua`、`azalea.local.*`、`*.local`、`*.local/`、`*.local.*` 和 `*.local.*/`。
+- 临时文件和生成的状态保留在本地，包括 `.nvimlog`、`*.log`、`nvim-pack-lock.json`、`.acceptance/`、`azalea-backups/`、`.backups/`、`state/`、`cache/`、`*.shada`、`*.shada.tmp.*`、`Session.vim`、交换文件（`*.sw[a-p]`、`*~`）及安装备份（存放在仓库之外，默认 `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`）。将随附的 `lazy-lock.json` 纳入 Git。
+- `.env`、密钥和凭据不纳入 Git。文档、测试夹具和共享诊断中的机器专用路径、私有仓库、主机名和身份应使用占位值。
+
+钩子检查强制加入暂存区的路径，以及符号链接变成普通文件的类型变更。它扫描暂存新增内容中的私钥（包含加密 PKCS#8 私钥）、令牌、Webhook 和 URL 内的凭据。CI 优先扫描已跟踪文件树和拉取请求的提交区间（含合并提交相对各父提交的解决差异）。
+
+提交前检查暂存区。
+
+```sh
+git status --short
+git diff --cached --name-status
+git diff --cached --check
+git diff --cached
+```
+
+<a name="contributing-commits"></a>
+
+## 提交信息规范
+
+遵循 Conventional Commits 1.0，用简短的祈使句概括变更，作用域可省略。标题最多 100 个字符，建议 72 个以内。
+
+```text
+fix(ssh): restore clipboard forwarding
+```
+
+| 类型 | 用途 |
+| --- | --- |
+| `feat` | 新增功能。 |
+| `fix` | 修复缺陷。 |
+| `docs` | 修改文档。 |
+| `refactor` | 在保持行为一致的前提下重构代码。 |
+| `test` | 新增或修改测试。 |
+| `perf` | 改善性能。 |
+| `build` | 调整构建或依赖。 |
+| `ci` | 调整持续集成。 |
+| `chore` | 处理日常维护。 |
+| `revert` | 撤销先前的变更。 |
+
+建议作用域包括 `core`、`ssh`、`largefile`、`lsp`、`lang`、`plugins`、`install`、`ui`、`catalog`、`frontend`、`lock`、`docs`、`ci` 和 `repo`。每次提交包含一个逻辑变更。破坏性变更在标题冒号前加 `!`，或使用 `BREAKING CHANGE:` 脚注。
+
+<a name="contributing-contracts"></a>
+
+## 开发约定
+
+将变更限定在[产品需求](docs/PRD.zh-CN.md)和[路线图](docs/ROADMAP.zh-CN.md)的范围内。
+
+- 以原生 Neovim 为先，支持 **Neovim >= 0.12.0**，参考版本 **0.12.6**。使用独立的 `folke/lazy.nvim`，不继承第三方发行套件。设置 `install.missing = false` 和 `checker.enabled = false`，使日常启动的网络 I/O 为零。
+- 验证 `install.sh` 的暂存及存放在仓库之外的带时间戳 XDG 备份与恢复。修改安装前探测 Neovim 可执行文件兼容性。将选定锁定仓库检出到固定提交（或针对一次性锁文件副本执行 `:Lazy restore`），按原始随附 `lazy-lock.json` 验证每个选定仓库的实际 `HEAD` SHA 和可加载性，允许未启用的 Tier-2 和 Tier-3 条目保持缺失。安装或更新期间严禁运行 `nvim --headless "+Lazy! sync" +qa`。[安装脚本约定](docs/PRD.zh-CN.md#installer-contract)
+- 遵守[插件分层与单一职责约定](docs/PRD.zh-CN.md#local-configuration)。保持 `autoformat = false`，显式绑定可执行文件，保持全局 `PATH`，并默认关闭 Tier-2 和 Tier-3 功能。
+- 遵循 [Base UI 约定](docs/PRD.zh-CN.md#base-ui)。布局和树使用固定版本的 `nui.nvim`，动态表格和日志使用原生缓冲区。保持独立客户端可移植。
+- 工具目录采用纯数据并与编辑器核心分离。在验证固定检出 `commit` 后通过经验证的 `subdir` 路径安装单体仓库客户端，凭据和领域逻辑均由外部工具负责。[前端约定](docs/PRD.zh-CN.md#external-tools)
+
+<a name="contributing-verification"></a>
+
+## 验证与双语文档
+
+从 `v0.1` 起遵循 [CI 工作流](.github/workflows/ci.yml)。使用 StyLua 以两个空格缩进格式化全仓 Lua 文件（包括 `clients/nvim/`），对变更的 POSIX 钩子和启动脚本运行 `sh -n`，其中包括存在时的 `install.sh`。在 Neovim `0.12.0` 和 `0.12.6` 上进行 `VimEnter` 之后的离线无头测试，使用一次性 `NVIM_APPNAME` 和临时 XDG 根目录。默认测试在离线环境运行，结果应可复现。联网或需要后端认证的测试须显式启用。
+
+在拉取请求里记录命令、版本以及通过、失败或不可用的结果。说明检查或版本不可用的原因。
+
+| 验证层级 | 覆盖范围 |
+| --- | --- |
+| 离线无头 | 冒烟与契约检查，包含暂存安装与恢复、锁定插件加载、解析器查询和 Base UI。 |
+| PTY / OSC 52 | 通过伪终端捕获终端行为和剪贴板序列。 |
+| 实际 LSP / 外部前端 | 使用真实 LSP 服务端或以 Neovim 为前端的外部工具运行。 |
+
+在同一变更中同步更新 `README`、`docs/PRD`、`docs/ROADMAP`、`CONTRIBUTING` 及其 `.zh-CN.md` 对应文档。保持章节顺序、稳定锚点、数字、插件名称和里程碑一致。检查全部相对链接和片段。使用 UTF-8，保留末尾换行，避免多余空白。使用通用示例和占位路径。
+
+按 [SECURITY.md](SECURITY.md) 中的流程披露漏洞。
+
+<a name="contributing-license"></a>
+
+## 许可证
+
+Copyright 2026 Pory Atlas。贡献采用 [MIT 许可证](LICENSE)。

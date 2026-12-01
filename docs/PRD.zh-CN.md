@@ -1,0 +1,281 @@
+[English](PRD.md) · **简体中文** · [返回 README](../README.zh-CN.md) · [路线图](ROADMAP.zh-CN.md)
+
+<a name="prd"></a>
+
+# Azalea.nvim 产品需求文档
+
+<a name="product-scope"></a>
+
+## 1. 产品范围与状态
+
+`poryatlas/azalea.nvim` 得名于城都地区的桧皮镇（Azalea Town），使用[呆呆兽之井图标](../assets/icon.png)。项目采用 [MIT 许可证](../LICENSE)，版权为 Copyright 2026 Pory Atlas。当前处于 `v0.1` 实现前的规格与路线图阶段。
+
+1. **原生优先的 Neovim 配置。** 基于 Neovim 0.12+ 和独立的 `folke/lazy.nvim` 从零构建，不继承第三方发行套件。多语言编辑以 C/C++ 为先，提供纯键盘 SSH 操作、显式格式化和工具链绑定、流畅的大文件阅读，以及位于 `lua/azalea/ui/` 的共用 Base UI。
+2. **Neovim 前端工具管理。** 使用 POSIX `install.sh` 和解耦的按需启用目录，支持独立插件、原生终端 TUI 和单体仓库客户端。领域逻辑与凭据由外部工具负责。通过 `:checkhealth azalea` 提供有超时限制的被动探测。
+
+<a name="native-editor"></a>
+
+## 2. 平台与原生编辑器
+
+### REQ-CORE-01
+
+API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。参考版本随全部精选插件共同支持的最新稳定版更新。官方 Linux x86-64 预编译 Neovim 要求 `GLIBC_2.34`。安装前优先探测所选 Neovim 可执行文件的兼容性；若在旧版 glibc Linux 服务器（例如 glibc 2.32）上探测失败，再提供并记录从源码构建受支持 Neovim 版本的路径。`lazy.nvim` 默认的部分克隆路径要求 Git >= 2.19，因此 `install.sh` 在旧版 Git 主机上使用兼容的 Git 检出路径。
+
+| 原生能力 | 默认行为或显式操作 |
+| --- | --- |
+| 编辑 | `gc` 和 `gcc` 注释，Visual 模式的 `an` 和 `in` AST 增量选区，大写标记 `mA`–`mZ`，以及持久化 `undofile`。 |
+| LSP 与列表 | 原生 `vim.lsp.config`、`vim.lsp.enable`、`vim.diagnostic`、quickfix 和位置列表。 |
+| 撤销 | `<leader>uu` 按需执行 `:packadd nvim.undotree`。只允许在关闭 `readonly` 的普通可修改缓冲区使用，因为即使设为 `readonly`，Undotree 中移动光标仍会改变撤销状态。 |
+| 差异 | 原生 diff 使用 `inline:char,linematch:40`。记录 `:packadd nvim.difftool` 的用法，并建议在独立标签页使用。 |
+| 会话与终端 | 提供轻量的显式 `:mksession` 封装和复用一个具名分割窗口的轻量 `:terminal` 封装。 |
+| 终端界面 | SSH 默认使用纯键盘和仅复制的 OSC 52。提供大文件阅读模式。实验性 `vim._core.ui2` 保持关闭。 |
+
+<a name="installer-contract"></a>
+
+## 3. 安装脚本与插件锁文件
+
+### REQ-INSTALL-01
+
+`install.sh` 是轻量的 POSIX shell 入口。每项操作都报告结果，失败时给出可执行的诊断信息。
+
+| 计划命令 | 约定 |
+| --- | --- |
+| `sh install.sh --check` | 以只读方式探测所选 Neovim 可执行文件、版本、Git 版本、平台和所需的工具绑定。报告缺失或不兼容的输入，并在探测失败时给出源码构建或旧版 Git 回退路径。 |
+| `sh install.sh --install` | 在暂存区验证配置和锁定插件，默认以副本方式部署。替换前，在仓库检出目录之外（默认 `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`）用带时间戳的恢复 ID 备份受影响的 XDG 配置、数据、状态和缓存目录。 |
+| `sh install.sh --install --symlink` | 采用相同的验证和备份流程，将配置链接到选定的检出目录。 |
+| `sh install.sh --restore <id>` | 验证备份记录，将受影响的 XDG 目录恢复为记录中的状态。 |
+| `sh install.sh --tools <id>` | 显式安装指定目录工具。在插件管理器的数据目录之外管理后端二进制和固定提交的外部检出目录。 |
+
+解析生效的 XDG 路径，例如默认配置目录 `~/.config/nvim`。暂存与验证使用隔离的 XDG 根目录。带时间戳的备份存放在仓库检出目录之外（默认 `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`）。记录受影响路径原本是缺失、目录还是符号链接，使恢复操作可以还原原来的布局，包括移除安装新增的路径。验证所有恢复目标，保留无关的 XDG 条目。暂存或验证失败时保留当前安装。部署失败时必须保留带时间戳的备份以供恢复。
+
+### REQ-INSTALL-02
+
+将 `lazy-lock.json` 纳入 Git，记录插件的完整提交 SHA，包括用于引导独立 `folke/lazy.nvim` 的版本。由于上游 `:Lazy restore` 只更新已安装仓库且会改写其配置的锁文件，全新安装应按随附锁文件显式克隆并检出选定仓库的固定提交（采用不依赖 Git >= 2.19 部分克隆的检出路径）。对已检出目录执行 `:Lazy restore` 时，将 `lazy.nvim` 指向一次性锁文件副本，使随附 `lazy-lock.json` 严格只读。在暂存区按原始随附 `lazy-lock.json` 核对每个选定仓库的实际 `HEAD` SHA 及可加载性；未启用的 Tier-2 和 Tier-3 条目允许保持缺失。选定检出缺失或不匹配、拉取失败、选定插件无法加载时，安装必须失败。在经审查的插件升级中显式更新 `lazy-lock.json`。
+
+安装或更新期间严禁执行 `nvim --headless "+Lazy! sync" +qa`。该命令可能删除旧目录、升级到锁定版本之后的提交、改写 `lazy-lock.json`，并在 Git 拉取失败后仍以 0 退出。部署前必须从暂存配置取得版本与可加载性的验证证据。
+
+在 `lazy.nvim` 中设置 `install.missing = false` 和 `checker.enabled = false`。日常启动加载已安装的插件，网络 I/O 为零。解析器产物和外部可执行文件兼容性单独记录。
+
+<a name="base-ui"></a>
+
+## 4. 外部工具控制界面的 Base UI
+
+### REQ-UI-01
+
+| 组件 | 职责 |
+| --- | --- |
+| `MunifTanjim/nui.nvim` | 固定为 `0.4.0`，提交 `f535005e6ad1016383f24e39559833759453564e`，以避开上游 `main` 可复现的 `NuiTree` 同级节点行查找回归（[issue #421](https://github.com/MunifTanjim/nui.nvim/issues/421)）。`Layout`、`Popup` 和 `Split` 负责多面板布局，`Tree` 负责树视图，`Menu` 负责键盘确认，带 `on_change` 的 `Input` 负责控制台内实时筛选。按后端 ID 保留树的展开与选中状态，每次重建渲染节点，并在 `VimResized` 时调用 `layout:update()`。 |
+| 原生文本缓冲区 | 负责所有动态多语言表格和流式日志。以稳定的后端 ID 标识行，通过 extmark 按实际字节范围设置单元格样式。原生缓冲区避开 `NuiTable` 的多字节和 CJK 单元格偏移错误，并保留原生 `/` 搜索、内部寄存器 `yy` 复制以及显式 `"+y` OSC 52 剪贴板复制。在 Neovim `0.12.6` 上重绘 500 条两列记录（1,001 行）的参考工作负载中，原生全量重绘中位数约 0.24 ms，而 `NuiTable:render()` 约 7.43 ms。 |
+| 全局 `vim.ui.input` 与 `vim.ui.select` | 使用 Core 的 `mini.input` 提供全局浮动 `vim.ui.input` 输入（等待用户提交期间保持编辑器事件和后台子进程日志持续输出）。以 `{ no_hide = true }` 注册 Core 的 `fzf-lua`，使 Escape 恰好回调一次 `(nil, nil)`。两个适配器均不新增仓库。 |
+| 通知与进度 | 用原生 `vim.notify` 显示一次性消息和警告。通过自定义 `mini.statusline` 段显示可替换的单行 LSP 和工具操作进度。`mini.statusline.section_lsp()` 只显示已附加的客户端数量。可选的 `mini.notify` 使用紧凑无边框样式，并设 `lsp_progress.enable = false`，以避免同名客户端的进度令牌冲突。 |
+
+### REQ-UI-02
+
+`lua/azalea/ui/` 对外提供以下接口。
+
+| 接口 | 约定 |
+| --- | --- |
+| `ui.setup()` | 初始化 Base UI 的默认值与适配器。 |
+| `ui.popup_opts(role, title)` | 返回 `panel`、`detail` 或 `prompt` 对应的弹窗选项，样式与 `catppuccin-mocha` 一致。 |
+| `ui.table` | 提供基于原生缓冲区的多语言表格，按字节范围渲染单元格，并按稳定的后端 ID 选中行。 |
+| `ui.prompt(opts, done) -> cancel` | 控制台内基于 `NuiInput` 的异步输入适配器（支持 `on_change` 实时筛选），在输入结束前立即向调用方返回 `cancel` 取消函数，不直接封装阻塞返回的 `mini.input`。 |
+| `ui.confirm(opts, done)` | 打开键盘确认菜单，默认选中取消。 |
+| `ui.notify(text, level?, opts?)` | 通过配置的渲染器发送一次性通知。 |
+| `ui.status()` | 提供当前可替换的进度段。 |
+
+`clients/nvim/` 下的独立客户端使用标准高亮组和 `vim.ui.*`，至多可选依赖 `MunifTanjim/nui.nvim`。Azalea 通过客户端的 `setup()` 注入样式和状态回调。客户端可独立于 Azalea、Catppuccin、`fzf-lua` 和 `lazy.nvim` 使用。
+
+<a name="plugin-matrix"></a>
+
+## 5. 精选插件矩阵
+
+### REQ-CORE-02
+
+只统计去重后的 Git 插件仓库。矩阵包含 **16 个 Core + 12 个 Tier-2 可选 + 3 个 Tier-3 目录仓库 = 31 个仓库**。Neovim 内置功能、`mini.nvim` 同仓模块、Tree-sitter 解析器产物和外部 CLI 单独记录。
+
+<a name="tier-1"></a>
+
+#### Tier 1 — Core（16 个仓库）
+
+Core 仓库默认全部启用，具体加载条件由各自职责与本地覆盖决定。
+
+| 序号 | 仓库 | 职责与配置 |
+| --- | --- | --- |
+| 1 | `folke/lazy.nvim` | 独立插件管理器，设置 `install.missing = false` 和 `checker.enabled = false`。 |
+| 2 | `nvim-mini/mini.nvim` | 5 个 Core 模块。`mini.surround` 使用 `gs`。`mini.statusline` 添加单行 LSP 和操作进度段。`mini.icons` 默认 `style = "ascii"`，可选 `"glyph"`。`mini.bufremove` 使用 `<leader>bd`。`mini.input` 提供浮动 `vim.ui.input`。 |
+| 3 | `MunifTanjim/nui.nvim` | Base UI 的布局、树、菜单和实时筛选输入，固定在 `0.4.0`（`f535005e`）。 |
+| 4 | `folke/which-key.nvim` | 使用 `<leader>?` 手动查看按键提示，设置 `triggers = {}`。 |
+| 5 | `catppuccin/nvim` | 默认 RGB 深色配色为 `catppuccin-mocha`。在 `VimEnter` 或 `OptionSet termguicolors` 确认真彩色后应用，原生 `default` 为回退。`colorscheme` 未设置或指定任意 `catppuccin*` 变体（`catppuccin`、`catppuccin-mocha`、`catppuccin-macchiato`、`catppuccin-frappe`、`catppuccin-latte`）时保持启用，仅当 `local.lua` 选择非 Catppuccin 配色时自动设置 `enabled = false`。 |
+| 6 | `folke/flash.nvim` | 只在普通模式使用 `<leader>j` 显示跳转标签。设置 `modes.char.enabled = false` 和 `modes.search.enabled = false`。调用时加载。 |
+| 7 | `ibhagwan/fzf-lua` | 搜索文件、文本、缓冲区、符号，并以 `{ no_hide = true }` 提供 `vim.ui.select`。显式绑定 `fzf`、`rg` 和 `fd`，在 Git 仓库内以仓库根目录为检索 cwd。 |
+| 8 | `stevearc/oil.nvim` | 以缓冲区编辑目录，提前注册以支持 `nvim .`。 |
+| 9 | `MagicDuck/grug-far.nvim` | 通过 `<leader>sr` 预览并选择性地跨文件搜索替换，在 Git 仓库内使用仓库根目录作为 cwd。 |
+| 10 | `nvim-treesitter/nvim-treesitter` | 使用 `main` 和 `lazy = false`，提供高亮、折叠与查询。预编译或暂存的解析器采用独立的生命周期。 |
+| 11 | `nvim-treesitter/nvim-treesitter-textobjects` | 使用 `main`，独占 AST 文本对象 `af`、`if`、`ac`、`ic`、`aa` 和 `ia`。 |
+| 12 | `neovim/nvim-lspconfig` | 为原生 `vim.lsp.config` 与 `vim.lsp.enable` 提供服务端定义。C++ 默认用 `clangd`，项目可显式覆盖为 `ccls -v=-2`。 |
+| 13 | `saghen/blink.cmp` | `v1.x` 补全。首次 LSP `initialize` 前注册补全能力。设 `fuzzy.prebuilt_binaries.download = false`，使用经验证的 glibc-2.17+ Rust 匹配器或显式回退至 Lua。 |
+| 14 | `stevearc/conform.nvim` | 以 `<leader>cf` 显式格式化，默认 `autoformat = false`。C/C++ 走 stdin 并以 `-assume-filename` 传入真实文件名。禁用隐式 LSP 回退。 |
+| 15 | `lewis6991/gitsigns.nvim` | 在 `BufReadPre` 注册变更块标记、导航、暂存/重置/预览和按需 blame，大文件降级。 |
+| 16 | `tpope/vim-fugitive` | 提供 `:Git`、`:Gclog`、`:Gdiffsplit` 和 `:Git difftool --name-status`，搭配原生 `inline:char,linematch:40` diff。 |
+
+<a name="tier-2"></a>
+
+#### Tier 2 — 正式支持的可选模块（12 个仓库和 4 个同仓模块）
+
+默认全部关闭，在 `lua/azalea/local.lua` 中通过 `features.*` 启用。
+
+| 同仓模块（新增 0 个仓库） | 职责与配置 |
+| --- | --- |
+| `mini.ai` | 补充文本对象。使用 `aN`/`iN` 和 `aL`/`iL`，保留原生 Visual 模式的 `an`/`in`。 |
+| `mini.pairs` | 自动补全成对符号。 |
+| `mini.tabline` | 缓冲区标签。 |
+| `mini.notify` | 紧凑无边框的一次性通知，设置 `lsp_progress.enable = false`。 |
+
+| 序号 | 新增仓库 | 职责与配置 |
+| --- | --- | --- |
+| 1 | `folke/ts-comments.nvim` | 根据语法上下文选用注释字符串，沿用原生注释映射。 |
+| 2 | `stevearc/quicker.nvim` | 增强 quickfix 显示，设置 `ft = "qf"` 和 `highlight.load_buffers = false`。 |
+| 3 | `nvim-treesitter/nvim-treesitter-context` | 提供语法上下文，设置 `max_lines = 3` 并提供显式开关。 |
+| 4 | `MeanderingProgrammer/render-markdown.nvim` | 设置 `ft = "markdown"`，在 `icon_style = "ascii"` 时应用由 Azalea 维护的 ASCII 标记配置覆盖（避免私用区字形），并提供 `:RenderMarkdown buf_toggle`。 |
+| 5 | `stevearc/aerial.nvim` | 可选符号大纲，C++ 的 `filter_kind` 包含 `Namespace`。 |
+| 6 | `j-hui/fidget.nvim` | 可选 LSP 进度界面。启用后接管状态栏的 LSP 进度，工具操作进度仍留在状态栏。关闭它的通知覆盖。 |
+| 7 | `folke/lazydev.nvim` | 支持 Neovim Lua 开发。 |
+| 8 | `dchinmay2/clangd_extensions.nvim` | 通过 `p00f/clangd_extensions.nvim` 的镜像提供可选 `clangd` 操作。只统计所选镜像。 |
+| 9 | `rafamadriz/friendly-snippets` | 可选补全片段。显式验证 C++ `#guard`，因为开头的 `#` 可能干扰基于关键词的展开。 |
+| 10 | `mfussenegger/nvim-lint` | 对尚未由 LSP 提供的诊断显式启用检查器。 |
+| 11 | `esmuellert/codediff.nvim` | `v4.x` 显式增强 diff。设置 `VSCODE_DIFF_NO_AUTO_INSTALL=1` 与 `CODEDIFF_WATCHER_NO_AUTO_INSTALL=1`，并预检 `libgomp.so.1`。 |
+| 12 | `mason-org/mason.nvim` | 设置 `PATH = "skip"`，仅在 glibc 兼容的主机上手动执行 `:Mason`，不包含任何自动安装集成。 |
+
+<a name="tier-3"></a>
+
+#### Tier 3 — 外部 Neovim 前端工具目录（3 个仓库）
+
+目录条目默认全部关闭，在 `lua/azalea/local.lua` 中通过 `tools.*` 启用。
+
+| 仓库或集成 | 职责与配置 |
+| --- | --- |
+| `pwntester/octo.nvim` | 拉取请求与议题工作流。依赖 `nvim-lua/plenary.nvim`，以 `picker = "fzf-lua"` 复用 `fzf-lua`，设置 `file_panel = { icons = false }`（或接入 Core 的 `mini.icons` 回调）以确保不依赖 `nvim-web-devicons`，将 `gh_cmd` 绑定到已解析的 `gh` 可执行文件，在命令调用时执行 `setup()`。`gh-tui-tools/gh-review.nvim` 是仅用于评审拉取请求的零依赖备选，不计入矩阵。 |
+| `kawre/leetcode.nvim` | 使用 `nvim-lua/plenary.nvim`，复用 Core 的 `nui.nvim` 和 `fzf-lua`。在空会话中执行 `:Leet` 启动。 |
+| `nvim-lua/plenary.nvim` | 因上游逐步结束维护，共享依赖严格限制在 Tier 3。仅计一次。 |
+| 原生终端 TUI | 通过原生 `:terminal` 运行显式绑定的外部程序，例如 `lazygit`。新增 0 个插件仓库。 |
+| 单体仓库 `subdir` 客户端 | 目录条目声明固定的 `commit`（完整 SHA）与相对 `subdir`。`install.sh --tools <id>` 管理后端和外部检出目录，并在验证 `HEAD` 与固定提交一致后使用 `dir = "<checkout>/clients/nvim"` 加载经验证的客户端。Azalea 集成它的可选 `nui.nvim` 支持并注入相关的 `lua/azalea/ui/` 回调。打包方式本身新增 0 个插件仓库。 |
+
+<a name="local-configuration"></a>
+
+## 6. 本地配置与单一职责
+
+从 Git 忽略的 `lua/azalea/local.lua` 加载可选覆盖。文件缺失时由 Core 提供同样的默认值。该文件返回包含以下字段的 Lua 表。
+
+| 字段 | 默认值与约定 |
+| --- | --- |
+| `colorscheme` | 默认未设置（确认真彩色终端后默认使用 `catppuccin-mocha`）。选择任意 `catppuccin*` 变体时保持 Core 的 Catppuccin 插件启用并遵守真彩色门控；选择非 Catppuccin 配色时禁用 Core 的 Catppuccin 插件规格并应用指定配色。 |
+| `icon_style` | 默认 `"ascii"`，可显式选择 `"glyph"`。 |
+| `autoformat` | 默认 `false`。可显式启用保存时格式化。 |
+| `features.*` | 布尔开关，默认均为 `false`，覆盖每个 Tier-2 模块和 `features.osc52_bidirectional`。 |
+| `tools.*` | 按目录 ID 设置的布尔开关，默认均为 `false`。参考 ID 为 `octo`、`leetcode` 和 `lazygit`。启用后，工具入口在安装完成时可用。 |
+| `toolchains` | 可选的已声明主机可执行文件路径映射（如 `clangd`、`clang_format`、`fzf`、`rg`、`fd`、`gh`），直接传给调用方而不修改全局 `PATH`。 |
+| `projects` | 可选的受信任项目覆盖映射（按规范化项目根路径索引），使用结构化条目配置项目级工具绑定，例如 `cpp_lsp = { server = "ccls", cmd = "/usr/bin/ccls", args = { "-v=-2" } }` 或指定项目格式化程序。 |
+
+```lua
+return {
+  colorscheme = nil,
+  icon_style = "ascii",
+  autoformat = false,
+  features = {
+    mini_ai = false,
+    mini_pairs = false,
+    mini_tabline = false,
+    mini_notify = false,
+    ts_comments = false,
+    quicker = false,
+    treesitter_context = false,
+    render_markdown = false,
+    aerial = false,
+    fidget = false,
+    lazydev = false,
+    clangd_extensions = false,
+    friendly_snippets = false,
+    nvim_lint = false,
+    codediff = false,
+    mason = false,
+    osc52_bidirectional = false,
+  },
+  tools = {
+    octo = false,
+    leetcode = false,
+    lazygit = false,
+  },
+  toolchains = {
+    -- clangd = "/usr/bin/clangd",
+    -- clang_format = "/usr/bin/clang-format",
+    -- gh = "/usr/bin/gh",
+  },
+  projects = {
+    -- ["~/src/example-cpp"] = {
+    --   cpp_lsp = { server = "ccls", cmd = "/usr/bin/ccls", args = { "-v=-2" } },
+    -- },
+  },
+}
+```
+
+| 范围 | 单一职责约定 |
+| --- | --- |
+| 文本对象 | Neovim 负责 Visual 模式的 `an`/`in`，Tree-sitter 文本对象负责 `af`/`if`/`ac`/`ic`/`aa`/`ia`，可选的 `mini.ai` 使用无冲突的映射。 |
+| 界面、表格与消息 | `nui.nvim` 负责布局、树、菜单及控制台内输入。原生缓冲区负责动态表格和日志。Core 适配器负责全局交互。一次性通知只选择一个渲染器，LSP 进度只选择一个显示位置。 |
+| Git 与差异 | Gitsigns 负责缓冲区变更块，Fugitive 负责仓库 Git 命令和历史，原生 diff 为默认展示。CodeDiff 为显式启用的增强查看器。 |
+| 列表与替换 | 原生 quickfix 和位置列表作为统一结果列表。Fzf-lua 负责检索，Quicker 增强 quickfix 的显示，Grug Far 负责多文件预览与选择性替换。 |
+| 语言支持与工具 | 使用单一补全前端，每次格式化只调用一个格式化程序，每条诊断规则只有一个来源。Core 和 Tier-2 的插件规格与运行路径均不引入 Tier-3 依赖和 `plenary.nvim`。 |
+
+<a name="toolchains"></a>
+
+## 7. 工具链与语言支持
+
+### REQ-TOOL-01
+
+按信任的项目覆盖、已声明的主机可执行文件、已验证的托管产物的顺序解析工具。将选定的可执行文件和参数直接传给调用方，把环境变更限制在子进程内。保持编辑器的全局 `PATH`。通过 `:checkhealth azalea` 报告缺失或不兼容的命令以及版本或路径漂移。托管二进制在使用前通过平台、ABI 和摘要检查。
+
+### REQ-TOOL-02
+
+将解析器构建与编辑分离。不同的官方 `tree-sitter-cli` 二进制可能要求 `GLIBC_2.35`–`GLIBC_2.39`，官方 Neovim 不附带 C++ 解析器。将预编译或暂存的解析器与固定 Tree-sitter 版本中的兼容查询配对。在编辑环境没有 `tree-sitter-cli` 的情况下验证解析器 ABI、查询加载及 C++ 高亮和折叠。解析器编译与下载均在显式安装阶段执行。
+
+`v0.2` 先支持 C/C++。默认使用 `clangd`，遵循项目编译数据库和格式化配置，包括源码树外的构建目录。允许项目显式绑定 `ccls -v=-2`。使用原生 LSP 生命周期、`nvim-lspconfig` 的服务端定义、初始化前注册的 `blink.cmp` 补全能力，以及通过 `conform.nvim` 调用的单一格式化程序。缺少格式化工具时报告诊断，不回退到 LSP。`v1.0` 验证 C/C++、Go、Lua、Python、Markdown、Rust、Shell 和 YAML/JSON/TOML。
+
+<a name="external-tools"></a>
+
+## 8. 外部 Neovim 前端工具
+
+### REQ-FE-01
+
+工具目录采用纯数据，与编辑器核心解耦。条目声明 ID、后端绑定、客户端包或终端入口、可选的单体仓库 `subdir` 与固定 `commit`（完整 SHA）、兼容性要求、激活命令和带超时的健康探测。通过 `install.sh --tools <id>` 安装选定工具。按 `lazy-lock.json` 恢复独立 Git 插件。外部管理的检出目录位于 `lazy.nvim` 数据目录之外，在验证检出目录的 `HEAD` 与声明的固定 `commit` 一致后，通过经验证的本地 `dir` 加载其客户端。
+
+独立客户端使用仓库根目录。单体仓库客户端使用相对 `subdir`，例如 `clients/nvim`。在暂存区验证规范化路径。拒绝路径穿越、逃出检出目录，以及逃出选定客户端子树的符号链接，包括指向同一检出目录下同级路径的链接。保留客户端运行时内容，并验证经 `dir` 加载时 `plugin/`、`after/` 和帮助标签可用。
+
+### REQ-FE-02
+
+在显式激活时使用已解析的后端启动前端或终端工具，并为探测子进程设置超时。启动和 `:checkhealth azalea` 启动 0 个守护进程。仅被动报告后端缺失、不兼容或超时。认证和领域逻辑由外部工具负责。凭据和工具可写状态不进入编辑器核心、插件锁文件或共享诊断信息。
+
+<a name="operations"></a>
+
+## 9. 运行策略与验证
+
+### REQ-OPS-01
+
+设置 `mouse = ""` 并保持 `unnamedplus` 未设置，以支持纯键盘 SSH 操作。OSC 52 默认仅复制。普通 `yy` 和 `p` 使用内部寄存器。显式 `"+y` 发送 OSC 52 复制，并缓存当前会话的文本与寄存器类型。显式 `"+p` 读取缓存且不查询远端剪贴板。可通过终端自身的粘贴操作读取外部剪贴板。仅设置 `features.osc52_bidirectional = true` 时允许 OSC 52 查询。
+
+通过 PTY 捕获复制字节并验证默认不发送查询。记录直接 SSH 和 tmux 的设置，包括适用的 terminfo、`Ms`、`set-clipboard` 或 `allow-passthrough`。
+
+### REQ-OPS-02
+
+大文件模式的可调阈值默认是 **1 MiB 或 25,000 行**，读入前检查大小，读入后检查行数。保留可用的文件类型、高亮、折叠和语义标记。延后辅助 blame、空闲检查、内嵌提示、自动预览、重复符号刷新及装饰性重绘。动画默认关闭。为极端文件提供显式的纯文本阅读方式。
+
+使用最近的上级 `.git` 标记确定仓库 cwd，支持链接工作树。在仓库外使用包含当前缓冲区的最深已附加 LSP 工作区，其次使用窗口局部 cwd。提供查看当前根目录的方式。语言服务端工作区、编译数据库和格式化配置发现遵循各自的项目规则。
+
+### REQ-OPS-03
+
+| 验证层级 | 所需证据 |
+| --- | --- |
+| 离线无头 | 在 Neovim `0.12.0` 和 `0.12.6` 的隔离环境中测试断网启动、安装备份与恢复、插件锁定 SHA 与加载、解析器与查询运行、UI 和目录边界。 |
+| PTY / OSC 52 | 验证直接 SSH 和 tmux 场景中的纯键盘操作、复制字节、会话缓存粘贴及查询行为。 |
+| 实际 LSP / 外部前端 | 在代表性项目和已验证平台上运行真实服务端、格式化程序及显式激活的外部工具。单独记录需要身份验证的场景。 |
+
+按层级报告命令、版本以及通过、失败或不可用的结果。在 `v1.0` 前根据已记录的基准校准启动和 SSH 字节预算。
