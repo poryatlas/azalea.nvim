@@ -10,7 +10,7 @@
 
 `poryatlas/azalea.nvim` 得名于城都地区的桧皮镇（Azalea Town），使用[呆呆兽之井图标](../assets/icon.png)。项目采用 [MIT 许可证](../LICENSE)，版权为 Copyright 2026 Pory Atlas。当前处于 `v0.1` 实现前的规格与路线图阶段。
 
-1. **原生优先的 Neovim 配置。** 基于 Neovim 0.12+ 和独立的 `folke/lazy.nvim` 从零构建，不继承第三方发行套件。多语言编辑以 C/C++ 为先，提供纯键盘 SSH 操作、显式格式化和工具链绑定、流畅的大文件阅读，以及位于 `lua/azalea/ui/` 的共用 Base UI。
+1. **原生优先的 Neovim 配置。** 基于 Neovim 0.12+ 和独立的 `folke/lazy.nvim` 从零构建，不继承第三方发行套件。多语言编辑以 C/C++ 为先，提供纯键盘 SSH 操作、显式格式化和工具链绑定、流畅的大文件阅读，以及位于 `lua/azalea/ui/` 的精简 Base UI 宿主桥接层。
 2. **Neovim 前端工具管理。** 使用 POSIX `install.sh` 和解耦的按需启用目录，支持独立插件、原生终端 TUI 和单体仓库客户端。领域逻辑与凭据由外部工具负责。通过 `:checkhealth azalea` 提供有超时限制的被动探测。
 
 <a name="native-editor"></a>
@@ -64,26 +64,25 @@ API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。参考�
 
 | 组件 | 职责 |
 | --- | --- |
-| `MunifTanjim/nui.nvim` | 固定为 `0.4.0`，提交 `f535005e6ad1016383f24e39559833759453564e`，以避开上游 `main` 可复现的 `NuiTree` 同级节点行查找回归（[issue #421](https://github.com/MunifTanjim/nui.nvim/issues/421)）。`Layout`、`Popup` 和 `Split` 负责多面板布局，`Tree` 负责树视图，`Menu` 负责键盘确认，带 `on_change` 的 `Input` 负责控制台内实时筛选。按后端 ID 保留树的展开与选中状态，每次重建渲染节点，并在 `VimResized` 时调用 `layout:update()`。 |
-| 原生文本缓冲区 | 负责所有动态多语言表格和流式日志。以稳定的后端 ID 标识行，通过 extmark 按实际字节范围设置单元格样式。原生缓冲区避开 `NuiTable` 的多字节和 CJK 单元格偏移错误，并保留原生 `/` 搜索、内部寄存器 `yy` 复制以及显式 `"+y` OSC 52 剪贴板复制。在 Neovim `0.12.6` 上重绘 500 条两列记录（1,001 行）的参考工作负载中，原生全量重绘中位数约 0.24 ms，而 `NuiTable:render()` 约 7.43 ms。 |
+| `poryatlas/devon.nvim` 窗口与动作 | 独立的 Lua 工具包运行于 Neovim `>= 0.11.0`，无外部运行时依赖。负责原生 `popup`、`split`、响应式 `layout` 和由动作定义驱动的 `help`。控制台缓冲区的局部键位 `g?` 打开帮助，保留原生反向搜索 `?`。 |
+| Devon 数据视图与控件 | `tree` 按稳定的后端 ID 保留展开与选中状态。`table` 使用稳定行 ID、显示格宽布局和 UTF-8 字节范围 extmark。`log` 有界批量写入流式输出并保持阅读视口。原生缓冲区支持 `/` 搜索、内部寄存器 `yy` 复制和显式 `"+y` OSC 52 复制。`yank` 在显式操作时复制原始值。`prompt` 使用 `filetype = "devon_prompt"`，立即返回 `cancel()`，在文本锁之外派发筛选变更（避免 `E565`），并在提交时读取当前缓冲区以保留快速输入的字符。`confirm` 默认选中取消。 |
 | 全局 `vim.ui.input` 与 `vim.ui.select` | 使用 Core 的 `mini.input` 提供全局浮动 `vim.ui.input` 输入（等待用户提交期间保持编辑器事件和后台子进程日志持续输出）。以 `{ no_hide = true }` 注册 Core 的 `fzf-lua`，使 Escape 恰好回调一次 `(nil, nil)`。两个适配器均不新增仓库。 |
-| 通知与进度 | 用原生 `vim.notify` 显示一次性消息和警告。通过自定义 `mini.statusline` 段显示可替换的单行 LSP 和工具操作进度。`mini.statusline.section_lsp()` 只显示已附加的客户端数量。可选的 `mini.notify` 使用紧凑无边框样式，并设 `lsp_progress.enable = false`，以避免同名客户端的进度令牌冲突。 |
+| 通知与进度 | Devon 将一次性消息委托给配置的通知渲染器，并按键跟踪并发进度。单行 `mini.statusline` 段显示最近更新的条目及其他活动条目的数量。此段显示 LSP 和工具操作进度，并转义字面 `%`。`mini.statusline.section_lsp()` 只显示已附加的客户端数量。可选的 `mini.notify` 使用紧凑无边框样式，并设 `lsp_progress.enable = false`，以避免同名客户端的进度令牌冲突。 |
+
+全局 `vim.o.winborder` 保持默认未设置值 `""`。锁定的 `folke/lazy.nvim` `v11.17.5` 的 `lazy_backdrop` 会继承全局选项，非空边框会使遮罩缩框。默认空值也保留可选 Tier-3 `leetcode.nvim` 所用 `NuiLayout` 容器的布局。Devon 为每个浮窗显式指定边框，在 Azalea 中可见浮窗使用 `"rounded"`，结构容器使用 `"none"`。[工具包设计](UI_TOOLKIT_DESIGN.md)
 
 ### REQ-UI-02
 
-`lua/azalea/ui/` 对外提供以下接口。
+宿主桥接接口位于 `lua/azalea/ui/init.lua`，主题配置位于 `lua/azalea/ui/theme.lua`。
 
 | 接口 | 约定 |
 | --- | --- |
-| `ui.setup()` | 初始化 Base UI 的默认值与适配器。 |
-| `ui.popup_opts(role, title)` | 返回 `panel`、`detail` 或 `prompt` 对应的弹窗选项，样式与 `catppuccin-mocha` 一致。 |
-| `ui.table` | 提供基于原生缓冲区的多语言表格，按字节范围渲染单元格，并按稳定的后端 ID 选中行。 |
-| `ui.prompt(opts, done) -> cancel` | 控制台内基于 `NuiInput` 的异步输入适配器（支持 `on_change` 实时筛选），在输入结束前立即向调用方返回 `cancel` 取消函数，不直接封装阻塞返回的 `mini.input`。 |
-| `ui.confirm(opts, done)` | 打开键盘确认菜单，默认选中取消。 |
-| `ui.notify(text, level?, opts?)` | 通过配置的渲染器发送一次性通知。 |
-| `ui.status()` | 提供当前可替换的进度段。 |
+| `ui.setup(opts?)` | 幂等的宿主初始化。检查 `devon.api_level` 和 `devon.has(...)`，调用一次 `require("devon").setup({ border = "rounded", help_key = "g?", icons = ..., highlights = ..., on_status_change = ... })`。回调触发 `mini.statusline` 重绘。`register_ui_input` 和 `register_ui_select` 默认均为 `true`，控制 Core 全局适配器的注册。 |
+| `ui.theme` | 提供与 `catppuccin-mocha` 一致的 `Devon*` 语义高亮链接，回退至清晰可读的原生 `default`，并提供宿主图标样式。 |
+| `ui.notify(text, level?, opts?)` | 委托 `devon.notify(...)` 处理一次性消息和带键的进度更新。 |
+| `ui.status(opts?)` | 委托 `devon.status(opts)`。`mini.statusline` 段传入 `{ escape_statusline = true }`。 |
 
-`clients/nvim/` 下的独立客户端使用标准高亮组和 `vim.ui.*`，至多可选依赖 `MunifTanjim/nui.nvim`。Azalea 通过客户端的 `setup()` 注入样式和状态回调。客户端可独立于 Azalea、Catppuccin、`fzf-lua` 和 `lazy.nvim` 使用。
+`clients/nvim/` 下的独立客户端在插件规格中声明 `dependencies = { "poryatlas/devon.nvim" }`，并直接调用 `require("devon")`。客户端检查 `devon.api_level` 和 `devon.has(...)`，在缺少能力时给出可执行的升级指引，并使用 `"<client>:<op>"` 进度键。只有宿主调用 `devon.setup()`。客户端可使用 Devon 默认值独立于 Azalea、Catppuccin、`fzf-lua` 和 `lazy.nvim` 运行，在 Azalea 中自动共享宿主样式和进度槽。
 
 <a name="plugin-matrix"></a>
 
@@ -91,19 +90,19 @@ API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。参考�
 
 ### REQ-CORE-02
 
-只统计去重后的 Git 插件仓库。矩阵包含 **16 个 Core + 12 个 Tier-2 可选 + 3 个 Tier-3 目录仓库 = 31 个仓库**。Neovim 内置功能、`mini.nvim` 同仓模块、Tree-sitter 解析器产物和外部 CLI 单独记录。
+只统计去重后的 Git 插件仓库。矩阵包含 **16 个 Core + 12 个 Tier-2 可选 + 4 个 Tier-3 目录仓库 = 32 个仓库**。Neovim 内置功能、`mini.nvim` 同仓模块、Tree-sitter 解析器产物和外部 CLI 单独记录。
 
 <a name="tier-1"></a>
 
 #### Tier 1 — Core（16 个仓库）
 
-Core 仓库默认全部启用，具体加载条件由各自职责与本地覆盖决定。
+Core 仓库默认全部启用，具体加载条件由各自职责与本地覆盖决定。第 1–9 个仓库随 `v0.1` 交付，第 10–16 个仓库随 `v0.2` 交付。
 
 | 序号 | 仓库 | 职责与配置 |
 | --- | --- | --- |
 | 1 | `folke/lazy.nvim` | 独立插件管理器，设置 `install.missing = false` 和 `checker.enabled = false`。 |
 | 2 | `nvim-mini/mini.nvim` | 5 个 Core 模块。`mini.surround` 使用 `gs`。`mini.statusline` 添加单行 LSP 和操作进度段。`mini.icons` 默认 `style = "ascii"`，可选 `"glyph"`。`mini.bufremove` 使用 `<leader>bd`。`mini.input` 提供浮动 `vim.ui.input`。 |
-| 3 | `MunifTanjim/nui.nvim` | Base UI 的布局、树、菜单和实时筛选输入，固定在 `0.4.0`（`f535005e`）。 |
+| 3 | `poryatlas/devon.nvim` | 独立的 Base UI，除 Neovim `>= 0.11.0` 外无运行时依赖。负责原生 `popup`、`split`、响应式 `layout`、保留 `?` 的 `g?` 帮助、稳定 ID 的 `tree`、UTF-8 字节范围的 `table` 以及有界流式 `log`。实时筛选 `prompt` 使用 `filetype = "devon_prompt"`，立即返回 `cancel()`，避免文本锁 `E565` 并保留快速输入。还提供默认选中取消的 `confirm`、`yank`，以及通过 `notify`/`status` 显示最近更新项的共享进度槽。[工具包设计](UI_TOOLKIT_DESIGN.md) |
 | 4 | `folke/which-key.nvim` | 使用 `<leader>?` 手动查看按键提示，设置 `triggers = {}`。 |
 | 5 | `catppuccin/nvim` | 默认 RGB 深色配色为 `catppuccin-mocha`。在 `VimEnter` 或 `OptionSet termguicolors` 确认真彩色后应用，原生 `default` 为回退。`colorscheme` 未设置或指定任意 `catppuccin*` 变体（`catppuccin`、`catppuccin-mocha`、`catppuccin-macchiato`、`catppuccin-frappe`、`catppuccin-latte`）时保持启用，仅当 `local.lua` 选择非 Catppuccin 配色时自动设置 `enabled = false`。 |
 | 6 | `folke/flash.nvim` | 只在普通模式使用 `<leader>j` 显示跳转标签。设置 `modes.char.enabled = false` 和 `modes.search.enabled = false`。调用时加载。 |
@@ -122,7 +121,7 @@ Core 仓库默认全部启用，具体加载条件由各自职责与本地覆盖
 
 #### Tier 2 — 正式支持的可选模块（12 个仓库和 4 个同仓模块）
 
-默认全部关闭，在 `lua/azalea/local.lua` 中通过 `features.*` 启用。
+默认全部关闭，在 `lua/azalea/local.lua` 中通过 `features.*` 启用。`plenary.nvim` 和 `nui.nvim` 依赖仅限 Tier 3。
 
 | 同仓模块（新增 0 个仓库） | 职责与配置 |
 | --- | --- |
@@ -143,22 +142,23 @@ Core 仓库默认全部启用，具体加载条件由各自职责与本地覆盖
 | 8 | `dchinmay2/clangd_extensions.nvim` | 通过 `p00f/clangd_extensions.nvim` 的镜像提供可选 `clangd` 操作。只统计所选镜像。 |
 | 9 | `rafamadriz/friendly-snippets` | 可选补全片段。显式验证 C++ `#guard`，因为开头的 `#` 可能干扰基于关键词的展开。 |
 | 10 | `mfussenegger/nvim-lint` | 对尚未由 LSP 提供的诊断显式启用检查器。 |
-| 11 | `esmuellert/codediff.nvim` | `v4.x` 显式增强 diff。设置 `VSCODE_DIFF_NO_AUTO_INSTALL=1` 与 `CODEDIFF_WATCHER_NO_AUTO_INSTALL=1`，并预检 `libgomp.so.1`。 |
+| 11 | `esmuellert/codediff.nvim` | `v4.x` 显式增强 diff，移除 `nui.nvim` 依赖后使用原生界面。设置 `VSCODE_DIFF_NO_AUTO_INSTALL=1` 与 `CODEDIFF_WATCHER_NO_AUTO_INSTALL=1`，并预检 `libgomp.so.1`。 |
 | 12 | `mason-org/mason.nvim` | 设置 `PATH = "skip"`，仅在 glibc 兼容的主机上手动执行 `:Mason`，不包含任何自动安装集成。 |
 
 <a name="tier-3"></a>
 
-#### Tier 3 — 外部 Neovim 前端工具目录（3 个仓库）
+#### Tier 3 — 外部 Neovim 前端工具目录（4 个仓库）
 
 目录条目默认全部关闭，在 `lua/azalea/local.lua` 中通过 `tools.*` 启用。
 
 | 仓库或集成 | 职责与配置 |
 | --- | --- |
 | `pwntester/octo.nvim` | 拉取请求与议题工作流。依赖 `nvim-lua/plenary.nvim`，以 `picker = "fzf-lua"` 复用 `fzf-lua`，设置 `file_panel = { icons = false }`（或接入 Core 的 `mini.icons` 回调）以确保不依赖 `nvim-web-devicons`，将 `gh_cmd` 绑定到已解析的 `gh` 可执行文件，在命令调用时执行 `setup()`。`gh-tui-tools/gh-review.nvim` 是仅用于评审拉取请求的零依赖备选，不计入矩阵。 |
-| `kawre/leetcode.nvim` | 使用 `nvim-lua/plenary.nvim`，复用 Core 的 `nui.nvim` 和 `fzf-lua`。在空会话中执行 `:Leet` 启动。 |
+| `kawre/leetcode.nvim` | 依赖 Tier-3 的 `nvim-lua/plenary.nvim` 和 `MunifTanjim/nui.nvim`，复用 Core 的 `fzf-lua`。在空会话中执行 `:Leet` 启动。 |
 | `nvim-lua/plenary.nvim` | 因上游逐步结束维护，共享依赖严格限制在 Tier 3。仅计一次。 |
+| `MunifTanjim/nui.nvim` | 固定为 `0.4.0`，提交 `f535005e6ad1016383f24e39559833759453564e`。仅作为可选 `leetcode.nvim` 的依赖，限定在 Tier 3。 |
 | 原生终端 TUI | 通过原生 `:terminal` 运行显式绑定的外部程序，例如 `lazygit`。新增 0 个插件仓库。 |
-| 单体仓库 `subdir` 客户端 | 目录条目声明固定的 `commit`（完整 SHA）与相对 `subdir`。`install.sh --tools <id>` 管理后端和外部检出目录，并在验证 `HEAD` 与固定提交一致后使用 `dir = "<checkout>/clients/nvim"` 加载经验证的客户端。Azalea 集成它的可选 `nui.nvim` 支持并注入相关的 `lua/azalea/ui/` 回调。打包方式本身新增 0 个插件仓库。 |
+| 单体仓库 `subdir` 客户端 | 目录条目声明固定的 `commit`（完整 SHA）与相对 `subdir`。`install.sh --tools <id>` 管理后端和外部检出目录，并在验证 `HEAD` 与固定提交一致后使用 `dir = "<checkout>/clients/nvim"` 加载经验证的客户端。客户端声明 `dependencies = { "poryatlas/devon.nvim" }` 并直接调用 `require("devon")`。打包方式本身新增 0 个插件仓库。 |
 
 <a name="local-configuration"></a>
 
@@ -221,10 +221,10 @@ return {
 | 范围 | 单一职责约定 |
 | --- | --- |
 | 文本对象 | Neovim 负责 Visual 模式的 `an`/`in`，Tree-sitter 文本对象负责 `af`/`if`/`ac`/`ic`/`aa`/`ia`，可选的 `mini.ai` 使用无冲突的映射。 |
-| 界面、表格与消息 | `nui.nvim` 负责布局、树、菜单及控制台内输入。原生缓冲区负责动态表格和日志。Core 适配器负责全局交互。一次性通知只选择一个渲染器，LSP 进度只选择一个显示位置。 |
+| 界面、表格与消息 | Devon 负责控制台内控件、原生缓冲区数据视图及带键的进度。Azalea 宿主桥接层配置 Devon 一次，并注册 Core 全局交互适配器。一次性通知只选择一个渲染器，LSP 进度只选择一个显示位置。 |
 | Git 与差异 | Gitsigns 负责缓冲区变更块，Fugitive 负责仓库 Git 命令和历史，原生 diff 为默认展示。CodeDiff 为显式启用的增强查看器。 |
 | 列表与替换 | 原生 quickfix 和位置列表作为统一结果列表。Fzf-lua 负责检索，Quicker 增强 quickfix 的显示，Grug Far 负责多文件预览与选择性替换。 |
-| 语言支持与工具 | 使用单一补全前端，每次格式化只调用一个格式化程序，每条诊断规则只有一个来源。Core 和 Tier-2 的插件规格与运行路径均不引入 Tier-3 依赖和 `plenary.nvim`。 |
+| 语言支持与工具 | 使用单一补全前端，每次格式化只调用一个格式化程序，每条诊断规则只有一个来源。Tier-3 依赖（含 `plenary.nvim` 和 `nui.nvim`）仅限 Tier-3 插件规格与运行路径。 |
 
 <a name="toolchains"></a>
 

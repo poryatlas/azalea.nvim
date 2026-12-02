@@ -10,7 +10,7 @@
 
 `poryatlas/azalea.nvim` takes its name from Azalea Town in Johto. The [icon depicts Slowpoke Well](../assets/icon.png). The project uses the [MIT License](../LICENSE), Copyright 2026 Pory Atlas. This repository is in the specification and roadmap phase before `v0.1` implementation.
 
-1. **Native-first Neovim configuration.** Build from scratch on Neovim 0.12+ and standalone `folke/lazy.nvim`, with zero inheritance from third-party distributions. Prioritize C/C++ in a multi-language editor with keyboard-only SSH, explicit formatting and toolchain bindings, responsive large-file reading, and a shared Base UI in `lua/azalea/ui/`.
+1. **Native-first Neovim configuration.** Build from scratch on Neovim 0.12+ and standalone `folke/lazy.nvim`, with zero inheritance from third-party distributions. Prioritize C/C++ in a multi-language editor with keyboard-only SSH, explicit formatting and toolchain bindings, responsive large-file reading, and a thin Base UI host bridge in `lua/azalea/ui/`.
 2. **Neovim-frontend tool management.** Use the POSIX `install.sh` and a decoupled, opt-in catalog for standalone plugins, native-terminal TUIs, and monorepo clients. External tools own their domain logic and credentials. Provide passive, time-bounded probes through `:checkhealth azalea`.
 
 <a name="native-editor"></a>
@@ -64,26 +64,25 @@ Set `install.missing = false` and `checker.enabled = false` in `lazy.nvim`. Ordi
 
 | Component | Responsibility |
 | --- | --- |
-| `MunifTanjim/nui.nvim` | Pin release `0.4.0`, commit `f535005e6ad1016383f24e39559833759453564e`, to avoid a reproducible `NuiTree` sibling row-lookup regression on upstream `main` ([issue #421](https://github.com/MunifTanjim/nui.nvim/issues/421)). Use `Layout`, `Popup`, and `Split` for multi-pane layouts, `Tree` for trees, `Menu` for keyboard confirmation, and `Input` with `on_change` for console-local live filtering. Preserve tree expansion and selection by backend ID, rebuild fresh render nodes, and call `layout:update()` on `VimResized`. |
-| Native text buffers | Own all dynamic multilingual tables and streaming logs. Identify each row by stable backend ID and style cells with extmarks over actual byte ranges. Native buffers avoid `NuiTable` multibyte and CJK cell-offset corruption and preserve native `/` search, internal `yy` yanking, and explicit `"+y` OSC 52 copying. On a 500-row two-column workload (1,001 lines on Neovim `0.12.6`), native full redraw took ~0.24 ms median versus ~7.43 ms for `NuiTable:render()`. |
+| `poryatlas/devon.nvim` windows and actions | The standalone Lua toolkit runs on Neovim `>= 0.11.0` with zero external runtime dependencies. It owns native `popup`, `split`, responsive `layout`, and action-driven `help`. Buffer-local `g?` opens help in console buffers and preserves native reverse search `?`. |
+| Devon data views and controls | `tree` preserves expansion and selection by stable backend ID. `table` uses stable row IDs, display-cell layout, and UTF-8 byte-range extmarks. `log` batches bounded streaming output and preserves the reader's viewport. Native buffers support `/` search, internal `yy`, and explicit `"+y` OSC 52 copying. `yank` copies raw values on explicit action. `prompt` uses `filetype = "devon_prompt"`, returns `cancel()` immediately, dispatches filter changes outside textlock (`E565`), and reads the current buffer on submit to preserve fast input. `confirm` preselects Cancel. |
 | Global `vim.ui.input` and `vim.ui.select` | Use Core `mini.input` for the global floating `vim.ui.input` prompt (waiting for user submission while keeping editor events and background subprocess log streaming responsive). Register Core `fzf-lua` with `{ no_hide = true }` so Escape delivers `(nil, nil)` exactly once. Both adapters add zero repositories. |
-| Notifications and progress | Use native `vim.notify` for one-shot messages and warnings. Render replaceable single-line LSP and tool-action progress in a custom `mini.statusline` segment. `mini.statusline.section_lsp()` reports only the attached client count. Opt-in `mini.notify` is compact and borderless with `lsp_progress.enable = false` to avoid token collisions across same-name clients. |
+| Notifications and progress | Devon delegates one-shot messages to the configured notification renderer and tracks concurrent keyed progress. The most recently updated item appears in a single `mini.statusline` segment with a count of other active items. The segment displays LSP and tool-action progress and escapes literal `%`. `mini.statusline.section_lsp()` reports only the attached client count. Opt-in `mini.notify` is compact and borderless with `lsp_progress.enable = false` to avoid token collisions across same-name clients. |
+
+Leave global `vim.o.winborder` unset at `""`. The locked `folke/lazy.nvim` `v11.17.5` `lazy_backdrop` inherits the global option, and a non-empty border shrinks its backdrop frame. The empty default also preserves the `NuiLayout` containers used by optional Tier-3 `leetcode.nvim`. Devon specifies a border on every float, with `"rounded"` for visible floats in Azalea and `"none"` for structural containers. [Toolkit design](UI_TOOLKIT_DESIGN.md)
 
 ### REQ-UI-02
 
-Expose the following public contract from `lua/azalea/ui/`.
+Expose the host bridge through `lua/azalea/ui/init.lua` and keep the theme configuration in `lua/azalea/ui/theme.lua`.
 
 | Interface | Contract |
 | --- | --- |
-| `ui.setup()` | Initialize Base UI defaults and adapters. |
-| `ui.popup_opts(role, title)` | Return consistent popup options for `panel`, `detail`, or `prompt` with styling for `catppuccin-mocha`. |
-| `ui.table` | Provide native multilingual table rendering with cell byte ranges and stable backend-ID row selection. |
-| `ui.prompt(opts, done) -> cancel` | Console-local asynchronous `NuiInput` adapter (supporting `on_change` live filtering) that immediately returns a `cancel` function to the caller before input completes, rather than wrapping blocking `mini.input`. |
-| `ui.confirm(opts, done)` | Open a keyboard confirmation menu with Cancel preselected. |
-| `ui.notify(text, level?, opts?)` | Send a one-shot notification through the configured renderer. |
-| `ui.status()` | Expose the current replaceable progress segment. |
+| `ui.setup(opts?)` | Idempotent host setup. Check `devon.api_level` and `devon.has(...)` and call `require("devon").setup({ border = "rounded", help_key = "g?", icons = ..., highlights = ..., on_status_change = ... })` once. The callback redraws `mini.statusline`. `register_ui_input` and `register_ui_select` both default to `true` and control registration of the Core global adapters. |
+| `ui.theme` | Supplies `Devon*` semantic highlight links for `catppuccin-mocha` with a readable native `default` fallback, plus the host icon style. |
+| `ui.notify(text, level?, opts?)` | Delegates to `devon.notify(...)` for one-shot messages and keyed progress updates. |
+| `ui.status(opts?)` | Delegates to `devon.status(opts)`. The `mini.statusline` segment passes `{ escape_statusline = true }`. |
 
-Standalone packages under `clients/nvim/` rely on standard highlight groups, `vim.ui.*`, and at most one optional dependency on `MunifTanjim/nui.nvim`. Azalea injects styling and status callbacks through each client's `setup()`. The client works independently of Azalea, Catppuccin, `fzf-lua`, and `lazy.nvim`.
+Standalone packages under `clients/nvim/` declare `dependencies = { "poryatlas/devon.nvim" }` in their plugin specs and call `require("devon")` directly. They check `devon.api_level` and `devon.has(...)`, report actionable upgrade guidance for missing capabilities, and use `"<client>:<op>"` progress keys. The host alone calls `devon.setup()`. Clients run with Devon's defaults independently of Azalea, Catppuccin, `fzf-lua`, and `lazy.nvim`, and automatically share the host's styling and progress slot inside Azalea.
 
 <a name="plugin-matrix"></a>
 
@@ -91,19 +90,19 @@ Standalone packages under `clients/nvim/` rely on standard highlight groups, `vi
 
 ### REQ-CORE-02
 
-Count only unique Git plugin repositories. The matrix contains **16 Core + 12 Tier-2 Opt-In + 3 Tier-3 Catalog = 31 repositories**. Track Neovim built-ins, same-repo `mini.nvim` modules, Tree-sitter parser artifacts, and external CLIs separately.
+Count only unique Git plugin repositories. The matrix contains **16 Core + 12 Tier-2 Opt-In + 4 Tier-3 Catalog = 32 repositories**. Track Neovim built-ins, same-repo `mini.nvim` modules, Tree-sitter parser artifacts, and external CLIs separately.
 
 <a name="tier-1"></a>
 
 #### Tier 1 — Core (16 repositories)
 
-All Core repositories are enabled by default, with conditional loading for their roles and local overrides.
+All Core repositories are enabled by default, with conditional loading for their roles and local overrides. Repositories 1–9 ship in `v0.1` and repositories 10–16 follow in `v0.2`.
 
 | # | Repository | Role and configuration |
 | --- | --- | --- |
 | 1 | `folke/lazy.nvim` | Standalone plugin manager with `install.missing = false` and `checker.enabled = false`. |
 | 2 | `nvim-mini/mini.nvim` | 5 Core modules. `mini.surround` uses `gs`. `mini.statusline` adds a single-line LSP and action progress segment. `mini.icons` defaults to `style = "ascii"` with opt-in `"glyph"`. `mini.bufremove` uses `<leader>bd`. `mini.input` provides floating `vim.ui.input`. |
-| 3 | `MunifTanjim/nui.nvim` | Base UI layouts, trees, menus, and live-filter prompts, pinned to `0.4.0` (`f535005e`). |
+| 3 | `poryatlas/devon.nvim` | Standalone Base UI with zero runtime dependencies beyond Neovim `>= 0.11.0`. Owns native `popup`, `split`, responsive `layout`, `g?` help that preserves `?`, stable-ID `tree`, UTF-8 byte-range `table`, and bounded streaming `log`. The live-filter `prompt` uses `filetype = "devon_prompt"`, returns `cancel()` immediately, avoids textlock `E565`, and preserves rapid input. Also provides Cancel-default `confirm`, `yank`, and the shared MRU progress slot through `notify`/`status`. [Toolkit design](UI_TOOLKIT_DESIGN.md) |
 | 4 | `folke/which-key.nvim` | Manual key discovery on `<leader>?` with `triggers = {}`. |
 | 5 | `catppuccin/nvim` | Default RGB dark scheme `catppuccin-mocha`. Apply after confirmed truecolor through `VimEnter` or `OptionSet termguicolors`, with native `default` as fallback. Stay enabled when `colorscheme` is unset or selects any `catppuccin*` flavor (`catppuccin`, `catppuccin-mocha`, `catppuccin-macchiato`, `catppuccin-frappe`, `catppuccin-latte`), and set `enabled = false` automatically only when `local.lua` selects a non-Catppuccin scheme. |
 | 6 | `folke/flash.nvim` | Normal-mode jump labels on `<leader>j` only. Set `modes.char.enabled = false` and `modes.search.enabled = false`. Load on invocation. |
@@ -122,7 +121,7 @@ All Core repositories are enabled by default, with conditional loading for their
 
 #### Tier 2 — First-Class Opt-In (12 repositories and 4 same-repo modules)
 
-All are disabled by default and enabled through `features.*` in `lua/azalea/local.lua`.
+All are disabled by default and enabled through `features.*` in `lua/azalea/local.lua`. The `plenary.nvim` and `nui.nvim` dependencies are exclusive to Tier 3.
 
 | Same-repo module (0 extra repositories) | Role and configuration |
 | --- | --- |
@@ -143,22 +142,23 @@ All are disabled by default and enabled through `features.*` in `lua/azalea/loca
 | 8 | `dchinmay2/clangd_extensions.nvim` | Optional `clangd` actions from the mirror of `p00f/clangd_extensions.nvim`. Count only the selected mirror. |
 | 9 | `rafamadriz/friendly-snippets` | Optional completion snippets. Verify C++ `#guard` explicitly because the leading `#` can interfere with keyword-based expansion. |
 | 10 | `mfussenegger/nvim-lint` | Explicit linters for diagnostics without an active owner in LSP. |
-| 11 | `esmuellert/codediff.nvim` | `v4.x` explicit enhanced diff. Set `VSCODE_DIFF_NO_AUTO_INSTALL=1` and `CODEDIFF_WATCHER_NO_AUTO_INSTALL=1` and precheck `libgomp.so.1`. |
+| 11 | `esmuellert/codediff.nvim` | `v4.x` explicit enhanced diff with native UI following removal of the `nui.nvim` dependency. Set `VSCODE_DIFF_NO_AUTO_INSTALL=1` and `CODEDIFF_WATCHER_NO_AUTO_INSTALL=1` and precheck `libgomp.so.1`. |
 | 12 | `mason-org/mason.nvim` | `PATH = "skip"`, manual `:Mason` provisioning on compatible glibc hosts only, with automatic installer integrations omitted. |
 
 <a name="tier-3"></a>
 
-#### Tier 3 — External Neovim-Frontend Tool Catalog (3 repositories)
+#### Tier 3 — External Neovim-Frontend Tool Catalog (4 repositories)
 
 All catalog entries are disabled by default and enabled through `tools.*` in `lua/azalea/local.lua`.
 
 | Repository or integration | Role and configuration |
 | --- | --- |
 | `pwntester/octo.nvim` | Pull request and issue workflows. Depends on `nvim-lua/plenary.nvim`, reuses `fzf-lua` via `picker = "fzf-lua"`, sets `file_panel = { icons = false }` (or wires a Core `mini.icons` callback) so `nvim-web-devicons` is never required, binds `gh_cmd` to the resolved `gh` executable, and defers `setup()` until command invocation. `gh-tui-tools/gh-review.nvim` is a zero-dependency PR-only alternative outside the curated count. |
-| `kawre/leetcode.nvim` | Uses `nvim-lua/plenary.nvim` and reuses Core `nui.nvim` and `fzf-lua`. Start with `:Leet` in an empty session. |
+| `kawre/leetcode.nvim` | Depends on Tier-3 `nvim-lua/plenary.nvim` and `MunifTanjim/nui.nvim` and reuses Core `fzf-lua`. Start with `:Leet` in an empty session. |
 | `nvim-lua/plenary.nvim` | Shared dependency strictly isolated to Tier 3 due to upstream maintenance wind-down. Count it once. |
+| `MunifTanjim/nui.nvim` | Pin `0.4.0` at commit `f535005e6ad1016383f24e39559833759453564e`. Exclusive to Tier 3 as a dependency of optional `leetcode.nvim`. |
 | Native-terminal TUIs | Run an explicitly bound external executable such as `lazygit` through native `:terminal`. This adds 0 plugin repositories. |
-| Monorepo `subdir` client | Catalog entry declares a pinned `commit` (full SHA) and relative `subdir`. `install.sh --tools <id>` manages the backend and external checkout, verifying `HEAD` matches the pinned commit before mounting the validated client with `dir = "<checkout>/clients/nvim"`. Azalea integrates its optional `nui.nvim` support and injects the relevant `lua/azalea/ui/` callbacks. The packaging pattern itself adds 0 plugin repositories. |
+| Monorepo `subdir` client | Catalog entry declares a pinned `commit` (full SHA) and relative `subdir`. `install.sh --tools <id>` manages the backend and external checkout, verifying `HEAD` matches the pinned commit before mounting the validated client with `dir = "<checkout>/clients/nvim"`. The client declares `dependencies = { "poryatlas/devon.nvim" }` and calls `require("devon")` directly. The packaging pattern itself adds 0 plugin repositories. |
 
 <a name="local-configuration"></a>
 
@@ -221,10 +221,10 @@ return {
 | Area | Single-owner invariant |
 | --- | --- |
 | Text objects | Neovim owns Visual `an`/`in`, Tree-sitter text objects own `af`/`if`/`ac`/`ic`/`aa`/`ia`, and optional `mini.ai` uses non-overlapping mappings. |
-| UI, tables, and messages | `nui.nvim` owns layout, trees, menus, and console-local input. Native buffers own dynamic tables and logs. The Core adapters own the global prompts. Select one one-shot notification renderer and one LSP progress display. |
+| UI, tables, and messages | Devon owns console-local controls, native-buffer data views, and keyed progress. The Azalea host bridge configures Devon once and registers the Core global prompt adapters. Select one one-shot notification renderer and one LSP progress display. |
 | Git and diff | Gitsigns owns buffer hunks, Fugitive owns repository Git commands and history, and native diff is the default presentation. CodeDiff is an explicit enhanced viewer. |
 | Lists and replace | Keep native quickfix and location lists canonical. Fzf-lua discovers results, Quicker improves quickfix presentation, and Grug Far owns preview and selective multi-file replacement. |
-| Language and tools | One completion frontend, one formatter per action, and one diagnostic owner per rule. Keep Tier-3 dependencies and `plenary.nvim` out of Core and Tier-2 specs and code paths. |
+| Language and tools | One completion frontend, one formatter per action, and one diagnostic owner per rule. Isolate Tier-3 dependencies, including `plenary.nvim` and `nui.nvim`, to Tier-3 specs and code paths. |
 
 <a name="toolchains"></a>
 

@@ -45,7 +45,7 @@ API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。参考�
 
 ## 工具控制界面的 Base UI
 
-`lua/azalea/ui/` 通过固定为 `0.4.0` 的 `MunifTanjim/nui.nvim` 提供共用布局、树、确认菜单和控制台内筛选。原生文本缓冲区负责多语言表格和流式日志，并保留原生搜索和复制。Core 的 `mini.input` 与 `fzf-lua` 提供全局交互。原生 `vim.notify` 和 `mini.statusline` 单行段分别负责消息和进度。独立客户端可接收样式与状态回调，且无需依赖 Azalea。见 [Base UI 约定](docs/PRD.zh-CN.md#base-ui)。
+`poryatlas/devon.nvim` 提供原生布局、树、多语言表格、流式日志、实时筛选和默认选中取消的确认框。Azalea 通过精简的 `lua/azalea/ui/` 桥接层配置 Devon 一次，注册 Core 的 `mini.input` 与 `fzf-lua` 全局交互，并在 `mini.statusline` 中显示 Devon 的单行进度。独立客户端直接使用 `require("devon")`，在 Azalea 中运行时自动沿用宿主样式和进度集成。见 [Base UI 约定](docs/PRD.zh-CN.md#base-ui)与[工具包设计](docs/UI_TOOLKIT_DESIGN.md)。
 
 <a name="readme-plugins"></a>
 
@@ -55,9 +55,9 @@ API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。参考�
 | --- | --- | --- |
 | [Core](docs/PRD.zh-CN.md#tier-1) | 16 | 启用。 |
 | [正式支持的可选模块](docs/PRD.zh-CN.md#tier-2) | 12 | 关闭。另有 4 个同仓 `mini.nvim` 模块可按需启用。 |
-| [外部工具目录](docs/PRD.zh-CN.md#tier-3) | 3 | 关闭。原生终端 TUI 和单体仓库打包方式新增 0 个仓库。 |
+| [外部工具目录](docs/PRD.zh-CN.md#tier-3) | 4 | 关闭。原生终端 TUI 和单体仓库打包方式新增 0 个仓库。 |
 
-合计 **31 个独立 Git 插件仓库**。Neovim 内置功能、同仓模块、Tree-sitter 解析器产物和外部 CLI 单独记录。在 Git 忽略的 `lua/azalea/local.lua` 中设置 `colorscheme`、`icon_style`、`autoformat`、`features.*`、`tools.*`、`toolchains` 和 `projects`。见[本地配置结构](docs/PRD.zh-CN.md#local-configuration)。
+合计 **32 个独立 Git 插件仓库**。Neovim 内置功能、同仓模块、Tree-sitter 解析器产物和外部 CLI 单独记录。在 Git 忽略的 `lua/azalea/local.lua` 中设置 `colorscheme`、`icon_style`、`autoformat`、`features.*`、`tools.*`、`toolchains` 和 `projects`。见[本地配置结构](docs/PRD.zh-CN.md#local-configuration)。
 
 <a name="readme-roadmap"></a>
 

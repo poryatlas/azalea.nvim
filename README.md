@@ -45,7 +45,7 @@ Official `tree-sitter-cli` binaries can require `GLIBC_2.35`–`GLIBC_2.39`, and
 
 ## Base UI for Tool Controls
 
-`lua/azalea/ui/` shares layouts, trees, confirmation menus, and console-local filtering through `MunifTanjim/nui.nvim` pinned to `0.4.0`. Native text buffers own multilingual tables and streaming logs and retain native search and yanking. Core `mini.input` and `fzf-lua` supply global prompts. Native `vim.notify` and a single-line `mini.statusline` segment handle messages and progress. Standalone clients can accept styling and status callbacks without an Azalea dependency. See the [Base UI contract](docs/PRD.md#base-ui).
+`poryatlas/devon.nvim` provides native layouts, trees, multilingual tables, streaming logs, live filters, and Cancel-default confirmation. Azalea's thin `lua/azalea/ui/` bridge configures Devon once, registers the Core `mini.input` and `fzf-lua` global prompts, and displays Devon's single-line progress in `mini.statusline`. Standalone clients use `require("devon")` directly and inherit the host's styling and progress integration when running inside Azalea. See the [Base UI contract](docs/PRD.md#base-ui) and [toolkit design](docs/UI_TOOLKIT_DESIGN.md).
 
 <a name="readme-plugins"></a>
 
@@ -55,9 +55,9 @@ Official `tree-sitter-cli` binaries can require `GLIBC_2.35`–`GLIBC_2.39`, and
 | --- | --- | --- |
 | [Core](docs/PRD.md#tier-1) | 16 | Enabled. |
 | [First-class opt-in](docs/PRD.md#tier-2) | 12 | Off. 4 same-repo `mini.nvim` modules are also opt-in. |
-| [External tool catalog](docs/PRD.md#tier-3) | 3 | Off. Native-terminal TUIs and the monorepo packaging pattern add 0 repositories. |
+| [External tool catalog](docs/PRD.md#tier-3) | 4 | Off. Native-terminal TUIs and the monorepo packaging pattern add 0 repositories. |
 
-The total is **31 unique Git plugin repositories**. Neovim built-ins, same-repo modules, Tree-sitter parser artifacts, and external CLIs are counted separately. Set `colorscheme`, `icon_style`, `autoformat`, `features.*`, `tools.*`, `toolchains`, and `projects` in the gitignored `lua/azalea/local.lua`. See the [local configuration schema](docs/PRD.md#local-configuration).
+The total is **32 unique Git plugin repositories**. Neovim built-ins, same-repo modules, Tree-sitter parser artifacts, and external CLIs are counted separately. Set `colorscheme`, `icon_style`, `autoformat`, `features.*`, `tools.*`, `toolchains`, and `projects` in the gitignored `lua/azalea/local.lua`. See the [local configuration schema](docs/PRD.md#local-configuration).
 
 <a name="readme-roadmap"></a>
 

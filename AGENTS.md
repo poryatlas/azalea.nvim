@@ -32,13 +32,13 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md), [docs/PRD.md](docs/PRD.md), and
    shipped `lazy-lock.json`, and allow unselected Tier-2 and Tier-3 entries to
    remain absent. Never invoke `nvim --headless "+Lazy! sync" +qa` during
    installation or updates. Separate parser builds from editing.
-5. Preserve the [16 Core, 12 Tier-2, and 3 Tier-3 repository split](docs/PRD.md#plugin-matrix)
+5. Preserve the [16 Core, 12 Tier-2, and 4 Tier-3 repository split](docs/PRD.md#plugin-matrix)
    and the [single-owner rules](docs/PRD.md#local-configuration). Follow the
-   [Base UI contract](docs/PRD.md#base-ui) under `lua/azalea/ui/` with `nui.nvim`
-   `0.4.0` and native buffers for tables and logs. Keep the default-off
-   external-tool catalog decoupled from editor core. Validate monorepo `subdir`
-   boundaries and pinned external checkout commits, and keep `plenary.nvim`,
-   credentials, and tool domain logic out of Core and Tier-2.
+   [Base UI contract](docs/PRD.md#base-ui) with `poryatlas/devon.nvim` and a thin
+   `lua/azalea/ui/` host bridge. Keep the default-off external-tool catalog
+   decoupled from editor core. Validate monorepo `subdir` boundaries and pinned
+   external checkout commits. Isolate `plenary.nvim` and `nui.nvim` to Tier 3
+   and keep credentials and tool domain logic with their external tools.
 6. Update the English and Simplified Chinese pairs for `README`, `PRD`,
    `ROADMAP`, and `CONTRIBUTING` together. Align sections, anchors, numbers,
    plugin names, and milestones. Verify relative links and anchors, UTF-8,

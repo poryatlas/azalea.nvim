@@ -28,7 +28,7 @@ Azalea.nvim is in the specification and roadmap phase before `v0.1` implementati
 
 - Ship POSIX `install.sh --check`, `--install`, and `--restore <id>`. Default to staged copy, offer `--symlink`, and keep timestamped backups of the affected XDG config, data, state, and cache directories outside the repository checkout (under `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`). Probe the selected Neovim executable first and document the source-build path and older-Git checkout fallback when needed.
 - Build on Neovim `0.12.0` with `0.12.6` as the reference. Pin standalone `folke/lazy.nvim` and Core editing and navigation plugins in `lazy-lock.json`. Populate selected repositories at their locked SHAs (or run `:Lazy restore` against a disposable lock copy), verify every selected `HEAD` SHA and plugin loadability against the original shipped lock, and allow unselected Tier-2/Tier-3 entries to remain absent. Disable startup installs and update checks.
-- Add Base UI under `lua/azalea/ui/` with `nui.nvim` `0.4.0`, native table and log buffers, `mini.input`, `fzf-lua`, and single-line status progress. Ship keyboard-only SSH defaults and the large-file reading tier.
+- Add `poryatlas/devon.nvim` and a thin `lua/azalea/ui/` host bridge for theme setup, the global `mini.input` and `fzf-lua` adapters, and single-line `mini.statusline` progress. Lock provisioning requires the published Devon `v0.1.0` tag and its peeled commit SHA. Ship keyboard-only SSH defaults and the large-file reading tier. [Toolkit design](UI_TOOLKIT_DESIGN.md)
 - Add `:checkhealth azalea` and isolated CI coverage for shell syntax and Neovim config startup on `0.12.0` and `0.12.6`.
 
 <a name="v01-exit-criteria"></a>
@@ -36,7 +36,7 @@ Azalea.nvim is in the specification and roadmap phase before `v0.1` implementati
 ### Exit Criteria
 
 - Exercise staged copy and symlink installs, restore both existing and initially absent paths, and reject incompatible executables, failed fetches, mismatched SHAs, and unloadable plugins before publication. Verify zero network I/O at ordinary startup and first-launch `nvim .`. [Installer contract](PRD.md#installer-contract)
-- Verify tree selection and expansion after refresh and resize, CJK table highlights and stable row selection, live logs while a prompt is open, and a single Escape cancellation callback. [Base UI](PRD.md#base-ui)
+- Verify Devon tree selection and expansion after refresh and resize, CJK table highlights and stable row selection, live logs while a prompt is open, and a single Escape cancellation callback. Run the same console fixture with only Devon and with the Azalea host bridge. [Base UI](PRD.md#base-ui)
 - Report PTY copy-only OSC 52 evidence separately from headless CI results. Exercise representative large buffers and the plain-read path. [Operational requirements](PRD.md#operations)
 
 <a name="v02"></a>
@@ -66,9 +66,9 @@ Azalea.nvim is in the specification and roadmap phase before `v0.1` implementati
 
 ### Deliverables
 
-- Ship `install.sh --tools <id>` and the decoupled, default-off Tier-3 catalog. Provision external binaries and checkouts outside the plugin manager's data directory.
-- Integrate `octo.nvim` with explicit `gh_cmd`, `leetcode.nvim` with `:Leet` on an empty session, and `lazygit` through native `:terminal`. Isolate `plenary.nvim` to Tier 3.
-- Add a reference monorepo control client under `clients/nvim/` loaded through a verified `dir`. Exercise `lua/azalea/ui/` with tree panes, multilingual tables, and streaming logs. Inject styling and status callbacks through client `setup()`.
+- Ship `install.sh --tools <id>` and the decoupled, default-off Tier-3 catalog of four repositories. Provision external binaries and checkouts outside the plugin manager's data directory.
+- Integrate `octo.nvim` with explicit `gh_cmd`, `leetcode.nvim` with `:Leet` on an empty session, and `lazygit` through native `:terminal`. Isolate `plenary.nvim` and `nui.nvim` to Tier 3. Only optional `leetcode.nvim` uses `nui.nvim` `0.4.0`.
+- Add a reference monorepo control client under `clients/nvim/` loaded through a verified `dir`. Use Devon directly for tree panes, multilingual tables, and streaming logs. Verify that the client shares the host's styling and progress through the single `devon.setup()` call.
 
 <a name="v03-exit-criteria"></a>
 
@@ -87,14 +87,14 @@ Azalea.nvim is in the specification and roadmap phase before `v0.1` implementati
 
 - Qualify C/C++, Go, Lua, Python, Markdown, Rust, Shell, and YAML/JSON/TOML. Verify project-aware bindings and single diagnostic ownership.
 - Publish a cross-platform and glibc qualification matrix for verified Linux and macOS targets. Cover compatible Linux prebuilts and source-built Neovim on older-glibc targets.
-- Calibrate startup and SSH byte budgets, add dependency upgrade gates for `nui.nvim` tree and multilingual table regressions, and stabilize the `install.sh`, `lua/azalea/local.lua`, and `lua/azalea/ui/` contracts.
+- Calibrate startup and SSH byte budgets, add `devon.nvim` upgrade regression checks, and stabilize the `install.sh`, `lua/azalea/local.lua`, and `lua/azalea/ui/` contracts.
 
 <a name="v10-exit-criteria"></a>
 
 ### Exit Criteria
 
 - Record reproducible startup and SSH measurements with the Neovim build, runner, cache conditions, and terminal scenario. Compare startup with `nvim --clean` and budget the SSH bytes for representative operations. [Verification policy](PRD.md#req-ops-03)
-- On qualified targets, verify locked installation and restore, actual language tooling, and the relevant PTY scenarios. Recheck sibling tree row lookup, resize, and multilingual table byte ranges before any Base UI dependency upgrade. Report unavailable versions or environments with reasons. [Base UI](PRD.md#base-ui)
+- On qualified targets, verify locked installation and restore, actual language tooling, and the relevant PTY scenarios. Recheck stable tree IDs, pane rebinding on resize, multilingual table byte ranges, prompt completion, and statusline escaping before upgrading `devon.nvim`. Report unavailable versions or environments with reasons. [Base UI](PRD.md#base-ui)
 
 <a name="future"></a>
 

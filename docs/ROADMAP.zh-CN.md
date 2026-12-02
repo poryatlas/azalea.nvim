@@ -28,7 +28,7 @@ Azalea.nvim 处于 `v0.1` 实现前的规格与路线图阶段。本路线图记
 
 - 提供 POSIX `install.sh --check`、`--install` 和 `--restore <id>`。默认暂存后复制，提供 `--symlink`，并在仓库检出目录之外（默认 `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`）保留受影响的 XDG 配置、数据、状态和缓存目录的带时间戳备份。优先探测所选 Neovim 可执行文件，按需记录源码构建路径和旧版 Git 检出回退路径。
 - 基于 Neovim `0.12.0`，以 `0.12.6` 为参考版本。在 `lazy-lock.json` 中固定独立的 `folke/lazy.nvim` 和 Core 编辑与导航插件。将选定仓库检出到锁定 SHA（或针对一次性锁文件副本执行 `:Lazy restore`），按原始随附锁文件验证每个选定仓库的 `HEAD` SHA 和插件可加载性，允许未启用的 Tier-2/Tier-3 条目保持缺失。关闭启动时安装与更新检查。
-- 在 `lua/azalea/ui/` 添加 Base UI，包括 `nui.nvim` `0.4.0`、原生表格和日志缓冲区、`mini.input`、`fzf-lua` 及单行状态进度。提供默认纯键盘 SSH 操作和大文件阅读模式。
+- 引入 `poryatlas/devon.nvim`，通过精简的 `lua/azalea/ui/` 宿主桥接层配置主题、全局 `mini.input` 与 `fzf-lua` 适配器以及 `mini.statusline` 单行进度。按锁文件安装前须发布 Devon `v0.1.0` 标签并记录其解引用后的提交 SHA。提供默认纯键盘 SSH 操作和大文件阅读模式。[工具包设计](UI_TOOLKIT_DESIGN.md)
 - 提供 `:checkhealth azalea` 和隔离的 CI 验证，包括 shell 语法及 Neovim `0.12.0`、`0.12.6` 的配置启动。
 
 <a name="v01-exit-criteria"></a>
@@ -36,7 +36,7 @@ Azalea.nvim 处于 `v0.1` 实现前的规格与路线图阶段。本路线图记
 ### 验收条件
 
 - 验证暂存复制和符号链接安装，恢复原本存在与缺失的路径，并在部署前拒绝不兼容的可执行文件、拉取失败、SHA 不匹配和无法加载的插件。验证日常启动时的零网络 I/O 以及首次运行 `nvim .`。[安装脚本约定](PRD.zh-CN.md#installer-contract)
-- 验证刷新与调整尺寸后的树选中与展开状态、CJK 表格高亮和稳定的行选择、输入期间的实时日志，以及 Escape 只触发一次取消回调。[Base UI](PRD.zh-CN.md#base-ui)
+- 验证 Devon 在刷新与调整尺寸后的树选中与展开状态、CJK 表格高亮和稳定的行选择、输入期间的实时日志，以及 Escape 只触发一次取消回调。分别仅加载 Devon 及启用 Azalea 宿主桥接层运行同一控制台测试夹具。[Base UI](PRD.zh-CN.md#base-ui)
 - 分开报告 PTY 仅复制 OSC 52 的证据与无头 CI 结果。测试代表性大缓冲区和纯文本阅读方式。[运行需求](PRD.zh-CN.md#operations)
 
 <a name="v02"></a>
@@ -66,9 +66,9 @@ Azalea.nvim 处于 `v0.1` 实现前的规格与路线图阶段。本路线图记
 
 ### 交付项
 
-- 提供 `install.sh --tools <id>` 和解耦且默认关闭的 Tier-3 目录。在插件管理器的数据目录之外安装外部二进制并检出仓库。
-- 集成显式绑定 `gh_cmd` 的 `octo.nvim`、在空会话中用 `:Leet` 启动的 `leetcode.nvim`，以及通过原生 `:terminal` 启动的 `lazygit`。将 `plenary.nvim` 隔离在 Tier 3。
-- 在 `clients/nvim/` 添加参考单体仓库控制客户端，通过经验证的 `dir` 加载。用树面板、多语言表格和流式日志验证 `lua/azalea/ui/`。通过客户端 `setup()` 注入样式和状态回调。
+- 提供 `install.sh --tools <id>` 和含 4 个仓库的解耦、默认关闭的 Tier-3 目录。在插件管理器的数据目录之外安装外部二进制并检出仓库。
+- 集成显式绑定 `gh_cmd` 的 `octo.nvim`、在空会话中用 `:Leet` 启动的 `leetcode.nvim`，以及通过原生 `:terminal` 启动的 `lazygit`。将 `plenary.nvim` 和 `nui.nvim` 隔离在 Tier 3。仅可选的 `leetcode.nvim` 使用 `nui.nvim` `0.4.0`。
+- 在 `clients/nvim/` 添加参考单体仓库控制客户端，通过经验证的 `dir` 加载。直接使用 Devon 的树面板、多语言表格和流式日志。验证客户端通过宿主的一次 `devon.setup()` 调用共享其样式和进度。
 
 <a name="v03-exit-criteria"></a>
 
@@ -87,14 +87,14 @@ Azalea.nvim 处于 `v0.1` 实现前的规格与路线图阶段。本路线图记
 
 - 验证 C/C++、Go、Lua、Python、Markdown、Rust、Shell 和 YAML/JSON/TOML。检查遵循项目配置的工具绑定以及单一诊断来源。
 - 发布已验证 Linux 和 macOS 目标的跨平台与 glibc 兼容性矩阵。覆盖兼容的 Linux 预编译版本和旧 glibc 目标上从源码构建的 Neovim。
-- 校准启动与 SSH 字节预算，增加 `nui.nvim` 树和多语言表格的依赖升级回归检查，并稳定 `install.sh`、`lua/azalea/local.lua` 和 `lua/azalea/ui/` 约定。
+- 校准启动与 SSH 字节预算，增加 `devon.nvim` 的升级回归检查，并稳定 `install.sh`、`lua/azalea/local.lua` 和 `lua/azalea/ui/` 约定。
 
 <a name="v10-exit-criteria"></a>
 
 ### 验收条件
 
 - 记录可复现的启动与 SSH 测量结果，包括 Neovim 构建版本、运行环境、缓存条件和终端场景。以 `nvim --clean` 比较启动耗时，为代表性操作设定 SSH 字节预算。[验证策略](PRD.zh-CN.md#req-ops-03)
-- 在已验证目标上检查锁定安装与恢复、真实语言工具和适用的 PTY 场景。升级 Base UI 依赖之前，重新检查同级树节点行查找、尺寸调整和多语言表格字节范围。记录不可用的版本或环境及原因。[Base UI](PRD.zh-CN.md#base-ui)
+- 在已验证目标上检查锁定安装与恢复、真实语言工具和适用的 PTY 场景。升级 `devon.nvim` 之前，重新检查稳定的树节点 ID、尺寸调整时的窗格重绑定、多语言表格字节范围、输入完成行为和状态栏转义。记录不可用的版本或环境及原因。[Base UI](PRD.zh-CN.md#base-ui)
 
 <a name="future"></a>
 

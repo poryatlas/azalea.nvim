@@ -103,7 +103,7 @@ fix(ssh): restore clipboard forwarding
 - 以原生 Neovim 为先，支持 **Neovim >= 0.12.0**，参考版本 **0.12.6**。使用独立的 `folke/lazy.nvim`，不继承第三方发行套件。设置 `install.missing = false` 和 `checker.enabled = false`，使日常启动的网络 I/O 为零。
 - 验证 `install.sh` 的暂存及存放在仓库之外的带时间戳 XDG 备份与恢复。修改安装前探测 Neovim 可执行文件兼容性。将选定锁定仓库检出到固定提交（或针对一次性锁文件副本执行 `:Lazy restore`），按原始随附 `lazy-lock.json` 验证每个选定仓库的实际 `HEAD` SHA 和可加载性，允许未启用的 Tier-2 和 Tier-3 条目保持缺失。安装或更新期间严禁运行 `nvim --headless "+Lazy! sync" +qa`。[安装脚本约定](docs/PRD.zh-CN.md#installer-contract)
 - 遵守[插件分层与单一职责约定](docs/PRD.zh-CN.md#local-configuration)。保持 `autoformat = false`，显式绑定可执行文件，保持全局 `PATH`，并默认关闭 Tier-2 和 Tier-3 功能。
-- 遵循 [Base UI 约定](docs/PRD.zh-CN.md#base-ui)。布局和树使用固定版本的 `nui.nvim`，动态表格和日志使用原生缓冲区。保持独立客户端可移植。
+- 遵循 [Base UI 约定](docs/PRD.zh-CN.md#base-ui)。原生控制台组件由 `poryatlas/devon.nvim` 提供，宿主配置位于精简的 `lua/azalea/ui/` 桥接层。验证独立客户端直接加载 Devon、检查 `devon.api_level` 和 `devon.has(...)`，并可独立于 Azalea 运行。[工具包设计](docs/UI_TOOLKIT_DESIGN.md)
 - 工具目录采用纯数据并与编辑器核心分离。在验证固定检出 `commit` 后通过经验证的 `subdir` 路径安装单体仓库客户端，凭据和领域逻辑均由外部工具负责。[前端约定](docs/PRD.zh-CN.md#external-tools)
 
 <a name="contributing-verification"></a>
