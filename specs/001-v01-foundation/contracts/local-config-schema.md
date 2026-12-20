@@ -4,7 +4,8 @@
 
 ## 1. Loading & Validation Semantics (`require("azalea.config")`)
 
-- `config.load()` first checks whether `lua/azalea/local.lua` exists on runtimepath (`vim.api.nvim_get_runtime_file("lua/azalea/local.lua", false)`) without ever creating it or committing it to Git.
+- `config.load(opts?)` checks strictly whether `lua/azalea/local.lua` exists inside the selected configuration root `(opts and opts.config_root or vim.fn.stdpath("config")) .. "/lua/azalea/local.lua"` via `vim.uv.fs_stat()` before loading it via `loadfile()` — NEVER scanning unrelated `&runtimepath` entries via `nvim_get_runtime_file`, and never creating or committing the file.
+- **Trust boundary**: `local.lua` is trusted user Lua code; Azalea's read-only probes guarantee zero writes by Azalea itself (`NVIM_LOG_FILE=/dev/null` and disjoint disposable `XDG_*`), while user Lua inside `local.lua` runs with normal user privileges.
 - **Absent file**: Returns built-in defaults with **zero** diagnostics.
 - **Existing file with load/syntax/runtime error or non-table return**: Distinct from absence! Any syntax error, runtime exception (including a failing nested `require(...)` inside `local.lua`), or non-table return discards the file completely, loads built-in defaults for all fields, appends a structured `error` entry to `config.diagnostics` (including the exact error text), schedules one non-blocking startup warning, and flags `:checkhealth azalea` as `ERROR`.
 - **Valid table with mixed valid/invalid fields (defined validation units)**:
@@ -14,7 +15,9 @@
     - `largefile`: `max_bytes` and `max_lines` validated independently as positive integers (`> 0` and integral).
     - `features` (17 exact PRD keys) & `tools` (3 exact PRD keys): known keys validated as booleans; unknown keys or non-boolean values warn and fall back per key.
     - `toolchains`: each tool key and path value validated as non-empty strings (executability checked at resolution/health time per Section 4).
-    - `projects`: keyed by non-empty canonical project root string mapping to a table; structured bindings such as `cpp_lsp = { server, cmd, args? }` are validated **atomically as a unit** (required `server` string, required `cmd` string, optional `args` list of strings) so a partially valid record is discarded whole with a diagnostic rather than pairing one server with another command, while valid sibling project records/bindings remain applied.
+    - `projects`: keyed by non-empty project root string mapping to a table. On load, every project root key is expanded via `vim.fn.expand(key)` and canonicalized via `vim.uv.fs_realpath(expanded)` (falling back to `vim.fs.normalize(expanded)` when the path does not exist on this host) so `["~/src/example-cpp"]` matches `root.resolve()`. Inside each project table:
+      - Plain CLI tool overrides (such as `fzf`, `rg`, `fd`, `git`, `clang_format`) live under **`projects[root].toolchains`** (`table<string, string>`, validated per entry identically to top-level `toolchains`).
+      - Structured language-server bindings such as `cpp_lsp = { server, cmd, args? }` are validated **atomically as a unit** (required `server` string, required `cmd` string, optional `args` list of strings) so a partially valid record is discarded whole with a diagnostic rather than pairing one server with another command, while valid sibling project records/bindings remain applied.
 
 ## 2. Canonical Schema & Defaults
 
@@ -22,7 +25,7 @@
 return {
   colorscheme = nil,            -- nil -> "catppuccin-mocha" on confirmed RGB, native "default" otherwise
   icon_style = "ascii",         -- "ascii" | "glyph"
-  autoformat = false,           -- boolean; explicit <leader>cf formatting by default
+  autoformat = false,           -- stored boolean in v0.1, formatting and <leader>cf arrive in v0.2
   largefile = {
     max_bytes = 1048576,        -- 1 MiB (checked on BufReadPre, inclusive >=)
     max_lines = 25000,          -- 25,000 lines (checked on BufReadPost, inclusive >=)
@@ -55,8 +58,9 @@ return {
     -- Explicit host executable paths (e.g., fzf = "/usr/bin/fzf", rg = "/usr/bin/rg", fd = "/usr/bin/fd")
   },
   projects = {
-    -- Keyed by canonical trusted project root path:
+    -- Keyed by trusted project root path (expanded and canonicalized on load):
     -- ["~/src/example-cpp"] = {
+    --   toolchains = { rg = "/usr/bin/rg" },
     --   cpp_lsp = { server = "ccls", cmd = "/usr/bin/ccls", args = { "-v=-2" } },
     -- },
   },
@@ -67,26 +71,46 @@ return {
 
 | `colorscheme` value | `catppuccin/nvim` spec enabled? | Applied scheme on confirmed truecolor | Applied scheme on low-color terminal |
 | --- | --- | --- | --- |
-| `nil` | `true` | `catppuccin-mocha` (spec explicitly loaded before `:colorscheme`) | `default` |
-| `^catppuccin` (e.g. `catppuccin-latte`) | `true` | Requested `catppuccin*` flavor (spec explicitly loaded first) | `default` |
+| `nil` | `true` (`lazy = true`) | `catppuccin-mocha` (spec explicitly loaded before `:colorscheme`) | `default` (spec stays unloaded) |
+| `^catppuccin` (e.g. `catppuccin-latte`) | `true` (`lazy = true`) | Requested `catppuccin*` flavor (spec explicitly loaded first) | `default` (spec stays unloaded) |
 | Any other string (e.g. `"habamax"`) | `false` | Requested scheme | Requested scheme (or `default` fallback on error) |
+
+Disabling the Catppuccin spec only changes runtime activation. Its pinned checkout remains mandatory in all profiles. In v0.1, `autoformat` is validated and stored only. Even an explicit `true` registers no save hook or formatting mapping.
 
 ## 4. Executable Resolution Precedence (`lua/azalea/core/toolchains.lua`)
 
 The resolver follows the [Constitution](../../../.specify/memory/constitution.md) and [PRD REQ-TOOL-01](../../../docs/PRD.md#req-tool-01).
 
-1. **Trusted project override** (`projects[canonical_root]` binding for the tool/server):
-   - If declared and executable (`vim.fn.executable(cmd) == 1`): return `{ status = "ok", source = "project", path = cmd }`.
-   - If declared and missing or non-executable: **HALT** and return `{ status = "broken", source = "project", path = cmd, error = ... }`. Never silently fall through to a different binary.
-2. **Declared host executable** (`toolchains[name]`):
-   - If declared and executable: return `{ status = "ok", source = "toolchains", path = cmd }`.
-   - If declared and missing or non-executable: **HALT** and return `{ status = "broken", source = "toolchains", path = cmd, error = ... }`. Never silently fall through.
-3. **Verified managed artifact tier** (platform-, ABI-, and digest-verified managed artifact slot):
-   - In **v0.1**, no managed tool artifacts are provisioned (managed tool provisioning arrives in v0.2). The resolver checks the managed-artifact hook, records `managed_tier = "not_provisioned_in_v0.1"`, and continues only when Tiers 1–2 did not declare a broken explicit binding.
-4. **Read-only host `PATH` discovery** (baseline fallback when Tiers 1–3 are unset/unprovisioned):
-   - Performs read-only `vim.fn.exepath(name)` lookup on unmodified host `PATH`, returning `{ status = "ok", source = "host_path", path = resolved, managed_tier = "not_provisioned_in_v0.1" }` or `{ status = "missing", source = "none", managed_tier = "not_provisioned_in_v0.1", error = ... }`.
+### Resolution context
 
-**Shared-Result, Lock Timing & PATH Invariants**:
-- During `install.sh --install` (copy mode), Phase B validates `toolchains.resolve()` AFTER acquiring destination locks against the locked snapshot of the existing recognized Azalea copy's installed `local.lua` (excluding `--source`, or defaults if absent); during `install.sh --install --symlink`, Phase B validates against `--source/lua/azalea/local.lua` (or defaults if absent). During read-only `install.sh --check [--symlink]`, Phase B applies the exact same mode-specific rule read-only (`--source/lua/azalea/local.lua` when `--symlink` is passed; existing recognized Azalea copy's installed `local.lua` or defaults otherwise).
-- Installer Phase B checks, `:checkhealth azalea`, `fzf-lua` (`fzf`, `rg`, `fd`), and `grug-far.nvim` (`rg`) MUST consume the exact same `toolchains.resolve(name, opts)` contract so readiness, health, and runtime execution never disagree.
-- `vim.env.PATH` MUST NEVER be modified by configuration loading, tool resolution, or plugin setup.
+`toolchains.resolve(name, opts?)` uses **host scope** when `opts` or `opts.root` is omitted or nil. Lua treats `{ root = nil }` and `{}` identically. The resolver never infers a project from the current buffer or cwd.
+
+- In Neovim, capture the initiating buffer's canonical root once per operation, before opening a picker, replacement panel or diagnostic window. Pass `{ root = canonical_root }` explicitly to every resolution for that operation, including Git. Use the same root for the search cwd. See the [root and navigation rules](health-and-core.md#3-built-in-guards-root-session--terminal-luaazaleacore) and [health context](health-and-core.md#4-passive-health-diagnostics-luaazaleahealthlua-checkhealth-azalea).
+- Installer Phase B validates host bindings for `fzf`, `rg` and `fd`. In copy mode, use the recognized installed Azalea copy's profile or defaults, excluding the source checkout's private profile. In symlink mode, use the source checkout's profile or defaults. During installation, use the snapshot acquired under destination locks. Read-only `--check [--symlink]` applies the same profile selection without locks and reports that project overrides apply only in matching editor contexts.
+- `--git` and `GIT_BIN` select Git for installer operations only. Runtime and health resolve Git from the profile and initiating root. No consumer changes global `vim.env.PATH`.
+
+### Resolution results
+
+Follow the [ExecutableResolutionResult schema](../data-model.md#31-executableresolutionresult-luaazaleacoretoolchainslua). Every v0.1 result carries the requested `name` and `managed_tier = "not_provisioned_in_v0.1"`, including early returns. The resolver consumes the validated profile from Section 1.
+
+1. For a supplied root, check `projects[canonical_root].toolchains[name]`. A structured language-server record such as `cpp_lsp` stays atomic and does not supply a plain CLI binding.
+2. If no project binding applies, check `toolchains[name]`. For either explicit tier, a declared path must itself be executable. If missing or non-executable, return `broken` immediately with that source, path and actionable error. Never substitute a lower tier or retry a different binary.
+3. Check the managed artifact slot. Only verified platform, ABI and digest matches may supply a managed executable. The slot is unprovisioned in v0.1.
+4. Only after the preceding tiers are absent or unprovisioned, use read-only `vim.fn.exepath(name)` discovery. Return `missing` with `source = "none"` if discovery fails.
+
+Representative complete results (nil denotes an absent optional field in Lua):
+
+```lua
+local examples = {
+  { name = "rg", status = "ok", source = "project", path = "/opt/tools/rg",
+    managed_tier = "not_provisioned_in_v0.1", error = nil },
+  { name = "git", status = "broken", source = "toolchains", path = "/opt/tools/git",
+    managed_tier = "not_provisioned_in_v0.1", error = "Fix the non-executable toolchains.git path" },
+  { name = "fzf", status = "ok", source = "host_path", path = "/usr/bin/fzf",
+    managed_tier = "not_provisioned_in_v0.1", error = nil },
+  { name = "fd", status = "missing", source = "none", path = nil,
+    managed_tier = "not_provisioned_in_v0.1", error = "Install fd or set toolchains.fd" },
+}
+```
+
+Installer Phase B (including `--check`) and `:checkhealth azalea` additionally verify that the selected `fzf` reports version `>= 0.36.0`. An older version fails installer readiness with exit `2` and health with `ERROR`. Version checks cannot trigger fallback. Consumers use the exact resolved paths for the same root and profile, and report resolution failures before invoking a plugin that might otherwise search `PATH` itself.

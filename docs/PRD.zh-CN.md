@@ -8,7 +8,9 @@
 
 ## 1. 产品范围与状态
 
-`poryatlas/azalea.nvim` 得名于城都地区的桧皮镇（Azalea Town），使用[呆呆兽之井图标](../assets/icon.png)。项目采用 [MIT 许可证](../LICENSE)，版权为 Copyright 2026 Pory Atlas。当前处于 `v0.1` 实现前的规格与路线图阶段。
+`poryatlas/azalea.nvim` 得名于城都地区的桧皮镇（Azalea Town），使用[呆呆兽之井图标](../assets/icon.png)。项目采用 [MIT 许可证](../LICENSE)，版权为 Copyright 2026 Pory Atlas。
+
+仓库已包含 Azalea `v0.1` 的实现，尚未正式发布。当前提供可恢复的安装脚本、原生编辑器、9 个锁定的 Core 仓库、Base UI 和 `:checkhealth azalea`。[路线图](ROADMAP.zh-CN.md)列出了后续计划，包括 `v0.2` 的语言与 Git 工作流，以及 `v0.3` 的外部工具安装。
 
 1. **原生优先的 Neovim 配置。** 基于 Neovim 0.12+ 和独立的 `folke/lazy.nvim` 从零构建，不继承第三方发行套件。多语言编辑以 C/C++ 为先，提供纯键盘 SSH 操作、显式格式化和工具链绑定、流畅的大文件阅读，以及位于 `lua/azalea/ui/` 的精简 Base UI 宿主桥接层。
 2. **Neovim 前端工具管理。** 使用 POSIX `install.sh` 和解耦的按需启用目录，支持独立插件、原生终端 TUI 和单体仓库客户端。领域逻辑与凭据由外部工具负责。通过 `:checkhealth azalea` 提供有超时限制的被动探测。
@@ -27,7 +29,7 @@ API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。参考�
 | LSP 与列表 | 原生 `vim.lsp.config`、`vim.lsp.enable`、`vim.diagnostic`、quickfix 和位置列表。 |
 | 撤销 | `<leader>uu` 按需执行 `:packadd nvim.undotree`。只允许在关闭 `readonly` 的普通可修改缓冲区使用，因为即使设为 `readonly`，Undotree 中移动光标仍会改变撤销状态。 |
 | 差异 | 原生 diff 使用 `inline:char,linematch:40`。记录 `:packadd nvim.difftool` 的用法，并建议在独立标签页使用。 |
-| 会话与终端 | 提供轻量的显式 `:mksession` 封装和复用一个具名分割窗口的轻量 `:terminal` 封装。 |
+| 会话与终端 | 用 `<leader>ss` 通过 `:mksession` 保存项目会话，用 `<leader>sl` 加载。用 `<leader>tt` 切换同一个 `:terminal` 分割窗口。 |
 | 终端界面 | SSH 默认使用纯键盘和仅复制的 OSC 52。提供大文件阅读模式。实验性 `vim._core.ui2` 保持关闭。 |
 
 <a name="installer-contract"></a>
@@ -38,15 +40,17 @@ API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。参考�
 
 `install.sh` 是轻量的 POSIX shell 入口。每项操作都报告结果，失败时给出可执行的诊断信息。
 
-| 计划命令 | 约定 |
+| 命令 | 约定 |
 | --- | --- |
 | `sh install.sh --check` | 以只读方式探测所选 Neovim 可执行文件、版本、Git 版本、平台和所需的工具绑定。报告缺失或不兼容的输入，并在探测失败时给出源码构建或旧版 Git 回退路径。 |
-| `sh install.sh --install` | 在暂存区验证配置和锁定插件，默认以副本方式部署。替换前，在仓库检出目录之外（默认 `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`）用带时间戳的恢复 ID 备份受影响的 XDG 配置、数据、状态和缓存目录。 |
+| `sh install.sh --install` | 在暂存区验证配置和锁定插件，默认以副本方式部署。替换前，在仓库检出目录之外（默认 `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`）用带时间戳的恢复 ID 备份受影响的托管 XDG 配置与插件数据目标（`$XDG_CONFIG_HOME/$NVIM_APPNAME` 与 `$XDG_DATA_HOME/$NVIM_APPNAME/lazy/<name>`），保持实时 XDG 状态（`undo/`、`shada/`、会话）与缓存目录不动。 |
 | `sh install.sh --install --symlink` | 采用相同的验证和备份流程，将配置链接到选定的检出目录。 |
-| `sh install.sh --restore <id>` | 验证备份记录，将受影响的 XDG 目录恢复为记录中的状态。 |
-| `sh install.sh --tools <id>` | 显式安装指定目录工具。在插件管理器的数据目录之外管理后端二进制和固定提交的外部检出目录。 |
+| `sh install.sh --restore <id>` | 验证备份记录，将记录中的托管 XDG 配置与插件数据目标恢复为原先状态，同时保留实时 XDG 状态与缓存目录。 |
+| `sh install.sh --tools <id>` | 计划在 `v0.3` 提供。显式安装指定目录工具。在插件管理器的数据目录之外管理后端二进制和固定提交的外部检出目录。 |
 
-解析生效的 XDG 路径，例如默认配置目录 `~/.config/nvim`。暂存与验证使用隔离的 XDG 根目录。带时间戳的备份存放在仓库检出目录之外（默认 `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`）。记录受影响路径原本是缺失、目录还是符号链接，使恢复操作可以还原原来的布局，包括移除安装新增的路径。验证所有恢复目标，保留无关的 XDG 条目。暂存或验证失败时保留当前安装。部署失败时必须保留带时间戳的备份以供恢复。
+使用符号链接安装时，先运行 `sh install.sh --check --symlink` 检查检出目录中的配置。离线安装时，通过 `--plugin-cache <dir>` 指定[验证指南](../specs/001-v01-foundation/quickstart.md)中所述的 9 个裸仓库镜像所在目录。
+
+解析生效的 XDG 路径，例如默认配置目录 `~/.config/nvim`。暂存与验证使用隔离的 XDG 根目录。带时间戳的备份存放在仓库检出目录之外（默认 `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`）。记录受影响路径原本是缺失、目录、普通文件还是符号链接（包括悬空链接），使恢复操作可以还原原来的布局，包括移除安装新增的路径。验证所有恢复目标，保留无关的 XDG 条目。暂存或验证失败时保留当前安装。部署失败时必须保留带时间戳的备份以供恢复。
 
 ### REQ-INSTALL-02
 
@@ -64,21 +68,23 @@ API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。参考�
 
 | 组件 | 职责 |
 | --- | --- |
-| `poryatlas/devon.nvim` 窗口与动作 | 独立的 Lua 工具包运行于 Neovim `>= 0.11.0`，无外部运行时依赖。负责原生 `popup`、`split`、响应式 `layout` 和由动作定义驱动的 `help`。控制台缓冲区的局部键位 `g?` 打开帮助，保留原生反向搜索 `?`。 |
-| Devon 数据视图与控件 | `tree` 按稳定的后端 ID 保留展开与选中状态。`table` 使用稳定行 ID、显示格宽布局和 UTF-8 字节范围 extmark。`log` 有界批量写入流式输出并保持阅读视口。原生缓冲区支持 `/` 搜索、内部寄存器 `yy` 复制和显式 `"+y` OSC 52 复制。`yank` 在显式操作时复制原始值。`prompt` 使用 `filetype = "devon_prompt"`，立即返回 `cancel()`，在文本锁之外派发筛选变更（避免 `E565`），并在提交时读取当前缓冲区以保留快速输入的字符。`confirm` 默认选中取消。 |
+| `poryatlas/devon.nvim` 窗口与动作 | [Devon `v0.1.0`](https://github.com/poryatlas/devon.nvim/releases/tag/v0.1.0) 要求 Neovim `>= 0.12.0`，无第三方运行时依赖。负责原生 `popup`、`split`、响应式 `layout` 和由动作定义驱动的 `help`。控制台缓冲区的局部键位 `g?` 打开帮助，保留原生反向搜索 `?`。 |
+| Devon 数据视图与控件 | `tree` 按稳定的后端 ID 保留展开与选中状态。`table` 使用稳定行 ID、显示格宽布局和 UTF-8 字节范围 extmark。`log` 有界批量写入流式输出并保持阅读视口。原生缓冲区支持 `/` 搜索、内部寄存器 `yy` 复制和显式 `"+y` OSC 52 复制。`devon.yank` 在显式操作时复制原始值。`prompt` 使用 `filetype = "devon_prompt"`，在文本锁之外派发筛选变更（避免 `E565`），并在提交时读取当前缓冲区以保留快速输入的字符。`confirm` 默认选中取消。两者都同步返回句柄。调用 `handle:cancel()` 取消时，输入框执行一次 `done(nil)`，确认框执行一次 `done(false)`。 |
 | 全局 `vim.ui.input` 与 `vim.ui.select` | 使用 Core 的 `mini.input` 提供全局浮动 `vim.ui.input` 输入（等待用户提交期间保持编辑器事件和后台子进程日志持续输出）。以 `{ no_hide = true }` 注册 Core 的 `fzf-lua`，使 Escape 恰好回调一次 `(nil, nil)`。两个适配器均不新增仓库。 |
 | 通知与进度 | Devon 将一次性消息委托给配置的通知渲染器，并按键跟踪并发进度。单行 `mini.statusline` 段显示最近更新的条目及其他活动条目的数量。此段显示 LSP 和工具操作进度，并转义字面 `%`。`mini.statusline.section_lsp()` 只显示已附加的客户端数量。可选的 `mini.notify` 使用紧凑无边框样式，并设 `lsp_progress.enable = false`，以避免同名客户端的进度令牌冲突。 |
 
-全局 `vim.o.winborder` 保持默认未设置值 `""`。锁定的 `folke/lazy.nvim` `v11.17.5` 的 `lazy_backdrop` 会继承全局选项，非空边框会使遮罩缩框。默认空值也保留可选 Tier-3 `leetcode.nvim` 所用 `NuiLayout` 容器的布局。Devon 为每个浮窗显式指定边框，在 Azalea 中可见浮窗使用 `"rounded"`，结构容器使用 `"none"`。[工具包设计](UI_TOOLKIT_DESIGN.md)
+全局 `vim.o.winborder` 保持默认未设置值 `""`。锁定的 `folke/lazy.nvim` `v11.17.5` 的 `lazy_backdrop` 会继承全局选项，非空边框会使遮罩缩框。默认空值也保留可选 Tier-3 `leetcode.nvim` 所用 `NuiLayout` 容器的布局。Devon 为每个浮窗显式指定边框，Azalea 为可见浮窗配置 `"rounded"`。Devon 对结构容器以及屏幕过小时无法容纳边框的浮窗使用 `"none"`。[工具包设计](UI_TOOLKIT_DESIGN.md)
 
 ### REQ-UI-02
 
 宿主桥接接口位于 `lua/azalea/ui/init.lua`，主题配置位于 `lua/azalea/ui/theme.lua`。
 
+宿主初始化和 `:checkhealth azalea` 共用同一套兼容性检查。要求 `devon.api_level >= 1`，并用 `devon.has(...)` 逐项检查 `layout`、`tree`、`table`、`log`、`prompt`、`confirm`、`actions`、`status` 和 `buf`。其中 `devon.help` 对应 `actions`，`devon.yank` 对应 `buf`。直接调用 `popup` 或 `split` 的客户端还需检查 `win`。
+
 | 接口 | 约定 |
 | --- | --- |
-| `ui.setup(opts?)` | 幂等的宿主初始化。检查 `devon.api_level` 和 `devon.has(...)`，调用一次 `require("devon").setup({ border = "rounded", help_key = "g?", icons = ..., highlights = ..., on_status_change = ... })`。回调触发 `mini.statusline` 重绘。`register_ui_input` 和 `register_ui_select` 默认均为 `true`，控制 Core 全局适配器的注册。 |
-| `ui.theme` | 提供与 `catppuccin-mocha` 一致的 `Devon*` 语义高亮链接，回退至清晰可读的原生 `default`，并提供宿主图标样式。 |
+| `ui.setup(opts?)` | 幂等的宿主初始化。兼容性检查通过后，调用一次 `require("devon").setup({ border = "rounded", help_key = "g?", icons = ..., highlights = ..., on_status_change = ... })`。回调触发 `mini.statusline` 重绘。`register_ui_input` 和 `register_ui_select` 默认均为 `true`，控制 Core 全局适配器的注册。 |
+| `ui.theme` | 提供与 `catppuccin-mocha` 一致的 `Devon*` 语义高亮链接，回退至清晰可读的原生 `default`。将宿主的 `icon_style` 值 `"ascii"` 和 `"glyph"` 分别映射到 Devon 的 `"ascii"` 和 `"nerd"` 图标预设。 |
 | `ui.notify(text, level?, opts?)` | 委托 `devon.notify(...)` 处理一次性消息和带键的进度更新。 |
 | `ui.status(opts?)` | 委托 `devon.status(opts)`。`mini.statusline` 段传入 `{ escape_statusline = true }`。 |
 
@@ -102,7 +108,7 @@ Core 仓库默认全部启用，具体加载条件由各自职责与本地覆盖
 | --- | --- | --- |
 | 1 | `folke/lazy.nvim` | 独立插件管理器，设置 `install.missing = false` 和 `checker.enabled = false`。 |
 | 2 | `nvim-mini/mini.nvim` | 5 个 Core 模块。`mini.surround` 使用 `gs`。`mini.statusline` 添加单行 LSP 和操作进度段。`mini.icons` 默认 `style = "ascii"`，可选 `"glyph"`。`mini.bufremove` 使用 `<leader>bd`。`mini.input` 提供浮动 `vim.ui.input`。 |
-| 3 | `poryatlas/devon.nvim` | 独立的 Base UI，除 Neovim `>= 0.11.0` 外无运行时依赖。负责原生 `popup`、`split`、响应式 `layout`、保留 `?` 的 `g?` 帮助、稳定 ID 的 `tree`、UTF-8 字节范围的 `table` 以及有界流式 `log`。实时筛选 `prompt` 使用 `filetype = "devon_prompt"`，立即返回 `cancel()`，避免文本锁 `E565` 并保留快速输入。还提供默认选中取消的 `confirm`、`yank`，以及通过 `notify`/`status` 显示最近更新项的共享进度槽。[工具包设计](UI_TOOLKIT_DESIGN.md) |
+| 3 | `poryatlas/devon.nvim` | `v0.1.0` 提供原生窗口、布局、键盘帮助、树、表格、流式日志、实时筛选、确认框、显式复制和共享进度。详见 [Base UI 约定](#base-ui)与[工具包设计](UI_TOOLKIT_DESIGN.md)。 |
 | 4 | `folke/which-key.nvim` | 使用 `<leader>?` 手动查看按键提示，设置 `triggers = {}`。 |
 | 5 | `catppuccin/nvim` | 默认 RGB 深色配色为 `catppuccin-mocha`。在 `VimEnter` 或 `OptionSet termguicolors` 确认真彩色后应用，原生 `default` 为回退。`colorscheme` 未设置或指定任意 `catppuccin*` 变体（`catppuccin`、`catppuccin-mocha`、`catppuccin-macchiato`、`catppuccin-frappe`、`catppuccin-latte`）时保持启用，仅当 `local.lua` 选择非 Catppuccin 配色时自动设置 `enabled = false`。 |
 | 6 | `folke/flash.nvim` | 只在普通模式使用 `<leader>j` 显示跳转标签。设置 `modes.char.enabled = false` 和 `modes.search.enabled = false`。调用时加载。 |
@@ -170,17 +176,22 @@ Core 仓库默认全部启用，具体加载条件由各自职责与本地覆盖
 | --- | --- |
 | `colorscheme` | 默认未设置（确认真彩色终端后默认使用 `catppuccin-mocha`）。选择任意 `catppuccin*` 变体时保持 Core 的 Catppuccin 插件启用并遵守真彩色门控；选择非 Catppuccin 配色时禁用 Core 的 Catppuccin 插件规格并应用指定配色。 |
 | `icon_style` | 默认 `"ascii"`，可显式选择 `"glyph"`。 |
-| `autoformat` | 默认 `false`。可显式启用保存时格式化。 |
-| `features.*` | 布尔开关，默认均为 `false`，覆盖每个 Tier-2 模块和 `features.osc52_bidirectional`。 |
-| `tools.*` | 按目录 ID 设置的布尔开关，默认均为 `false`。参考 ID 为 `octo`、`leetcode` 和 `lazygit`。启用后，工具入口在安装完成时可用。 |
+| `autoformat` | 默认 `false`。`v0.1` 只校验并保存该值，不注册保存钩子。`v0.2` 起可显式启用保存时格式化。 |
+| `largefile` | 可选阈值表 `{ max_bytes = 1048576, max_lines = 25000 }`（1 MiB 或 25,000 行，含边界），控制自动大文件阅读分级。 |
+| `features.*` | 布尔开关，默认均为 `false`，`v0.1` 中仅 `features.osc52_bidirectional` 生效。Tier-2 开关从 `v0.2` 起生效。 |
+| `tools.*` | 按目录 ID 设置的布尔开关，默认均为 `false`。参考 ID 为 `octo`、`leetcode` 和 `lazygit`。从 `v0.3` 起，启用后工具入口在安装完成时可用。 |
 | `toolchains` | 可选的已声明主机可执行文件路径映射（如 `clangd`、`clang_format`、`fzf`、`rg`、`fd`、`gh`），直接传给调用方而不修改全局 `PATH`。 |
-| `projects` | 可选的受信任项目覆盖映射（按规范化项目根路径索引），使用结构化条目配置项目级工具绑定，例如 `cpp_lsp = { server = "ccls", cmd = "/usr/bin/ccls", args = { "-v=-2" } }` 或指定项目格式化程序。 |
+| `projects` | 可选的受信任项目覆盖映射（按项目根路径索引，加载时展开并规范化），使用 `toolchains = { ... }` 配置普通 CLI 可执行文件（如 `rg`、`fd`、`fzf`、`git`、`clang_format`），并使用结构化条目配置语言服务端，例如 `cpp_lsp = { server = "ccls", cmd = "/usr/bin/ccls", args = { "-v=-2" } }`。 |
 
 ```lua
 return {
   colorscheme = nil,
   icon_style = "ascii",
   autoformat = false,
+  largefile = {
+    max_bytes = 1048576,
+    max_lines = 25000,
+  },
   features = {
     mini_ai = false,
     mini_pairs = false,
@@ -212,6 +223,7 @@ return {
   },
   projects = {
     -- ["~/src/example-cpp"] = {
+    --   toolchains = { rg = "/usr/bin/rg" },
     --   cpp_lsp = { server = "ccls", cmd = "/usr/bin/ccls", args = { "-v=-2" } },
     -- },
   },
@@ -232,7 +244,7 @@ return {
 
 ### REQ-TOOL-01
 
-按信任的项目覆盖、已声明的主机可执行文件、已验证的托管产物的顺序解析工具。将选定的可执行文件和参数直接传给调用方，把环境变更限制在子进程内。保持编辑器的全局 `PATH`。通过 `:checkhealth azalea` 报告缺失或不兼容的命令以及版本或路径漂移。托管二进制在使用前通过平台、ABI 和摘要检查。
+按信任的项目覆盖、已声明的主机可执行文件、已验证的托管产物的顺序解析工具；当上述高层均未配置或未安装时，回落到只读主机 `PATH` 发现（任意显式项目或主机绑定损坏时立即中止，绝不静默回落）。将选定的可执行文件和参数直接传给调用方，把环境变更限制在子进程内。保持编辑器的全局 `PATH`。通过 `:checkhealth azalea` 报告缺失或不兼容的命令以及版本或路径漂移。托管二进制在使用前通过平台、ABI 和摘要检查。`v0.1` 暂未提供托管二进制。
 
 ### REQ-TOOL-02
 
@@ -266,9 +278,9 @@ return {
 
 ### REQ-OPS-02
 
-大文件模式的可调阈值默认是 **1 MiB 或 25,000 行**，读入前检查大小，读入后检查行数。保留可用的文件类型、高亮、折叠和语义标记。延后辅助 blame、空闲检查、内嵌提示、自动预览、重复符号刷新及装饰性重绘。动画默认关闭。为极端文件提供显式的纯文本阅读方式。
+大文件模式的可调阈值默认是 **1 MiB 或 25,000 行**，读入前检查大小，读入后检查行数。保留可用的文件类型、高亮、折叠和语义标记。延后辅助 blame、空闲检查、内嵌提示、自动预览、重复符号刷新及装饰性重绘。动画默认关闭。用 `:AzaleaPlainRead [file]` 以只读、无高亮模式查看文件。仅在确定要放弃未保存的修改时使用 `:AzaleaPlainRead!`。用 `:edit` 恢复正常阅读。
 
-使用最近的上级 `.git` 标记确定仓库 cwd，支持链接工作树。在仓库外使用包含当前缓冲区的最深已附加 LSP 工作区，其次使用窗口局部 cwd。提供查看当前根目录的方式。语言服务端工作区、编译数据库和格式化配置发现遵循各自的项目规则。
+使用最近的上级 `.git` 标记确定仓库 cwd，支持链接工作树。在仓库外使用包含当前缓冲区的最深已附加 LSP 工作区，其次使用窗口局部 cwd。用 `:AzaleaRoot` 查看选定的根目录。语言服务端工作区、编译数据库和格式化配置发现遵循各自的项目规则。
 
 ### REQ-OPS-03
 

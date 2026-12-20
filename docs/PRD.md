@@ -8,7 +8,9 @@
 
 ## 1. Product Scope and Status
 
-`poryatlas/azalea.nvim` takes its name from Azalea Town in Johto. The [icon depicts Slowpoke Well](../assets/icon.png). The project uses the [MIT License](../LICENSE), Copyright 2026 Pory Atlas. This repository is in the specification and roadmap phase before `v0.1` implementation.
+`poryatlas/azalea.nvim` takes its name from Azalea Town in Johto. The [icon depicts Slowpoke Well](../assets/icon.png). The project uses the [MIT License](../LICENSE), Copyright 2026 Pory Atlas.
+
+The repository contains the unreleased Azalea `v0.1` implementation. It includes the reversible installer, native editor, 9 locked Core repositories, Base UI and `:checkhealth azalea`. The [roadmap](ROADMAP.md) separates this foundation from the language and Git workflows planned for `v0.2` and external tool provisioning planned for `v0.3`.
 
 1. **Native-first Neovim configuration.** Build from scratch on Neovim 0.12+ and standalone `folke/lazy.nvim`, with zero inheritance from third-party distributions. Prioritize C/C++ in a multi-language editor with keyboard-only SSH, explicit formatting and toolchain bindings, responsive large-file reading, and a thin Base UI host bridge in `lua/azalea/ui/`.
 2. **Neovim-frontend tool management.** Use the POSIX `install.sh` and a decoupled, opt-in catalog for standalone plugins, native-terminal TUIs, and monorepo clients. External tools own their domain logic and credentials. Provide passive, time-bounded probes through `:checkhealth azalea`.
@@ -27,7 +29,7 @@ The API floor is **Neovim >= 0.12.0** and the reference version is **0.12.6**. A
 | LSP and lists | Native `vim.lsp.config`, `vim.lsp.enable`, `vim.diagnostic`, quickfix, and location lists. |
 | Undo | `<leader>uu` loads `:packadd nvim.undotree` on demand. Restrict it to ordinary modifiable buffers with `readonly` off because Undotree cursor motion mutates undo state even with `readonly` set. |
 | Diff | Native diff uses `inline:char,linematch:40`. Document `:packadd nvim.difftool` and recommend a dedicated tab. |
-| Session and terminal | A thin, explicit `:mksession` wrapper and a thin `:terminal` wrapper that reuses one named split. |
+| Session and terminal | Use `<leader>ss` to save a project session with `:mksession` and `<leader>sl` to load it. Toggle one shared `:terminal` split with `<leader>tt`. |
 | Terminal UI | Keyboard-only SSH and copy-only OSC 52 by default. Provide the large-file reading tier. Keep experimental `vim._core.ui2` off. |
 
 <a name="installer-contract"></a>
@@ -38,15 +40,17 @@ The API floor is **Neovim >= 0.12.0** and the reference version is **0.12.6**. A
 
 `install.sh` is a lightweight POSIX shell entry point. Each operation reports its result and the next actionable diagnostic when it fails.
 
-| Planned invocation | Contract |
+| Invocation | Contract |
 | --- | --- |
 | `sh install.sh --check` | Run a read-only probe of the selected Neovim executable, version, Git version, platform, and required tool bindings. Report missing or incompatible inputs and recommend the source-build or older-Git path when a probe fails. |
-| `sh install.sh --install` | Stage and verify the configuration and locked plugins, then publish a copy by default. Back up the affected XDG config, data, state, and cache directories under a timestamped restore ID outside the repository checkout (default `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`) before replacing them. |
+| `sh install.sh --install` | Stage and verify the configuration and locked plugins, then publish a copy by default. Back up the affected managed XDG config and plugin data destinations (`$XDG_CONFIG_HOME/$NVIM_APPNAME` and `$XDG_DATA_HOME/$NVIM_APPNAME/lazy/<name>`) under a timestamped restore ID outside the repository checkout (default `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`) before replacing them, leaving live XDG state (`undo/`, `shada/`, sessions) and cache untouched. |
 | `sh install.sh --install --symlink` | Use the same verification and backup procedure and link the configuration to the selected checkout. |
-| `sh install.sh --restore <id>` | Validate the backup record and restore the affected XDG directories to their recorded state. |
-| `sh install.sh --tools <id>` | Explicitly provision the selected catalog tool. Manage backend binaries and pinned external checkouts outside the plugin manager's data directory. |
+| `sh install.sh --restore <id>` | Validate the backup record and restore the recorded managed XDG config and plugin data destinations to their prior state while preserving live XDG state and cache. |
+| `sh install.sh --tools <id>` | Planned for `v0.3`. Explicitly provision the selected catalog tool. Manage backend binaries and pinned external checkouts outside the plugin manager's data directory. |
 
-Resolve the effective XDG paths, such as `~/.config/nvim` for the default config location. Stage and verify with isolated XDG roots. Store timestamped backups outside the repository checkout (default `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`). Record which affected paths were absent, present directories, or symlinks so restore can recover the prior layout, including removing paths the installation created. Validate all restore destinations and preserve unrelated XDG entries. A staging or verification failure leaves the current installation intact. A failed publication must leave the timestamped backup available for recovery.
+For a symlink install, run `sh install.sh --check --symlink` first to validate the checkout profile. For offline installation, pass `--plugin-cache <dir>` with the 9 bare mirrors described in the [validation guide](../specs/001-v01-foundation/quickstart.md).
+
+Resolve the effective XDG paths, such as `~/.config/nvim` for the default config location. Stage and verify with isolated XDG roots. Store timestamped backups outside the repository checkout (default `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`). Record whether each affected path was absent, a directory, a regular file, or a symlink (including a dangling link) so restore can recover the prior layout, including removing paths the installation created. Validate all restore destinations and preserve unrelated XDG entries. A staging or verification failure leaves the current installation intact. A failed publication must leave the timestamped backup available for recovery.
 
 ### REQ-INSTALL-02
 
@@ -64,21 +68,23 @@ Set `install.missing = false` and `checker.enabled = false` in `lazy.nvim`. Ordi
 
 | Component | Responsibility |
 | --- | --- |
-| `poryatlas/devon.nvim` windows and actions | The standalone Lua toolkit runs on Neovim `>= 0.11.0` with zero external runtime dependencies. It owns native `popup`, `split`, responsive `layout`, and action-driven `help`. Buffer-local `g?` opens help in console buffers and preserves native reverse search `?`. |
-| Devon data views and controls | `tree` preserves expansion and selection by stable backend ID. `table` uses stable row IDs, display-cell layout, and UTF-8 byte-range extmarks. `log` batches bounded streaming output and preserves the reader's viewport. Native buffers support `/` search, internal `yy`, and explicit `"+y` OSC 52 copying. `yank` copies raw values on explicit action. `prompt` uses `filetype = "devon_prompt"`, returns `cancel()` immediately, dispatches filter changes outside textlock (`E565`), and reads the current buffer on submit to preserve fast input. `confirm` preselects Cancel. |
+| `poryatlas/devon.nvim` windows and actions | [Devon `v0.1.0`](https://github.com/poryatlas/devon.nvim/releases/tag/v0.1.0) requires Neovim `>= 0.12.0` and has no third-party runtime dependencies. It owns native `popup`, `split`, responsive `layout`, and action-driven `help`. Buffer-local `g?` opens help in console buffers and preserves native reverse search `?`. |
+| Devon data views and controls | `tree` preserves expansion and selection by stable backend ID. `table` uses stable row IDs, display-cell layout, and UTF-8 byte-range extmarks. `log` batches bounded streaming output and preserves the reader's viewport. Native buffers support `/` search, internal `yy`, and explicit `"+y` OSC 52 copying. `devon.yank` copies raw values on explicit action. `prompt` uses `filetype = "devon_prompt"`, dispatches filter changes outside textlock (`E565`), and reads the current buffer on submit to preserve fast input. `confirm` preselects Cancel. Both return a handle synchronously. Calling `handle:cancel()` delivers `done(nil)` for a prompt or `done(false)` for a confirmation exactly once. |
 | Global `vim.ui.input` and `vim.ui.select` | Use Core `mini.input` for the global floating `vim.ui.input` prompt (waiting for user submission while keeping editor events and background subprocess log streaming responsive). Register Core `fzf-lua` with `{ no_hide = true }` so Escape delivers `(nil, nil)` exactly once. Both adapters add zero repositories. |
 | Notifications and progress | Devon delegates one-shot messages to the configured notification renderer and tracks concurrent keyed progress. The most recently updated item appears in a single `mini.statusline` segment with a count of other active items. The segment displays LSP and tool-action progress and escapes literal `%`. `mini.statusline.section_lsp()` reports only the attached client count. Opt-in `mini.notify` is compact and borderless with `lsp_progress.enable = false` to avoid token collisions across same-name clients. |
 
-Leave global `vim.o.winborder` unset at `""`. The locked `folke/lazy.nvim` `v11.17.5` `lazy_backdrop` inherits the global option, and a non-empty border shrinks its backdrop frame. The empty default also preserves the `NuiLayout` containers used by optional Tier-3 `leetcode.nvim`. Devon specifies a border on every float, with `"rounded"` for visible floats in Azalea and `"none"` for structural containers. [Toolkit design](UI_TOOLKIT_DESIGN.md)
+Leave global `vim.o.winborder` unset at `""`. The locked `folke/lazy.nvim` `v11.17.5` `lazy_backdrop` inherits the global option, and a non-empty border shrinks its backdrop frame. The empty default also preserves the `NuiLayout` containers used by optional Tier-3 `leetcode.nvim`. Devon specifies a border on every float. Azalea configures `"rounded"` for visible floats. Devon uses `"none"` for structural containers and as a fallback on tiny screens. [Toolkit design](UI_TOOLKIT_DESIGN.md)
 
 ### REQ-UI-02
 
 Expose the host bridge through `lua/azalea/ui/init.lua` and keep the theme configuration in `lua/azalea/ui/theme.lua`.
 
+Host setup and `:checkhealth azalea` share one compatibility check. Require `devon.api_level >= 1` and query `devon.has(...)` for `layout`, `tree`, `table`, `log`, `prompt`, `confirm`, `actions`, `status`, and `buf`. The feature keys for `devon.help` and `devon.yank` are `actions` and `buf`, respectively. Clients calling `popup` or `split` directly also check `win`.
+
 | Interface | Contract |
 | --- | --- |
-| `ui.setup(opts?)` | Idempotent host setup. Check `devon.api_level` and `devon.has(...)` and call `require("devon").setup({ border = "rounded", help_key = "g?", icons = ..., highlights = ..., on_status_change = ... })` once. The callback redraws `mini.statusline`. `register_ui_input` and `register_ui_select` both default to `true` and control registration of the Core global adapters. |
-| `ui.theme` | Supplies `Devon*` semantic highlight links for `catppuccin-mocha` with a readable native `default` fallback, plus the host icon style. |
+| `ui.setup(opts?)` | Idempotent host setup. After the compatibility check passes, call `require("devon").setup({ border = "rounded", help_key = "g?", icons = ..., highlights = ..., on_status_change = ... })` once. The callback redraws `mini.statusline`. `register_ui_input` and `register_ui_select` both default to `true` and control registration of the Core global adapters. |
+| `ui.theme` | Supplies `Devon*` semantic highlight links for `catppuccin-mocha` with a readable native `default` fallback. Map the host's `icon_style` values `"ascii"` and `"glyph"` to Devon's `"ascii"` and `"nerd"` icon presets, respectively. |
 | `ui.notify(text, level?, opts?)` | Delegates to `devon.notify(...)` for one-shot messages and keyed progress updates. |
 | `ui.status(opts?)` | Delegates to `devon.status(opts)`. The `mini.statusline` segment passes `{ escape_statusline = true }`. |
 
@@ -102,7 +108,7 @@ All Core repositories are enabled by default, with conditional loading for their
 | --- | --- | --- |
 | 1 | `folke/lazy.nvim` | Standalone plugin manager with `install.missing = false` and `checker.enabled = false`. |
 | 2 | `nvim-mini/mini.nvim` | 5 Core modules. `mini.surround` uses `gs`. `mini.statusline` adds a single-line LSP and action progress segment. `mini.icons` defaults to `style = "ascii"` with opt-in `"glyph"`. `mini.bufremove` uses `<leader>bd`. `mini.input` provides floating `vim.ui.input`. |
-| 3 | `poryatlas/devon.nvim` | Standalone Base UI with zero runtime dependencies beyond Neovim `>= 0.11.0`. Owns native `popup`, `split`, responsive `layout`, `g?` help that preserves `?`, stable-ID `tree`, UTF-8 byte-range `table`, and bounded streaming `log`. The live-filter `prompt` uses `filetype = "devon_prompt"`, returns `cancel()` immediately, avoids textlock `E565`, and preserves rapid input. Also provides Cancel-default `confirm`, `yank`, and the shared MRU progress slot through `notify`/`status`. [Toolkit design](UI_TOOLKIT_DESIGN.md) |
+| 3 | `poryatlas/devon.nvim` | `v0.1.0` supplies native windows, layouts, keyboard help, trees, tables, streaming logs, live filters, confirmation, explicit copying, and shared progress. See the [Base UI contract](#base-ui) and [toolkit design](UI_TOOLKIT_DESIGN.md). |
 | 4 | `folke/which-key.nvim` | Manual key discovery on `<leader>?` with `triggers = {}`. |
 | 5 | `catppuccin/nvim` | Default RGB dark scheme `catppuccin-mocha`. Apply after confirmed truecolor through `VimEnter` or `OptionSet termguicolors`, with native `default` as fallback. Stay enabled when `colorscheme` is unset or selects any `catppuccin*` flavor (`catppuccin`, `catppuccin-mocha`, `catppuccin-macchiato`, `catppuccin-frappe`, `catppuccin-latte`), and set `enabled = false` automatically only when `local.lua` selects a non-Catppuccin scheme. |
 | 6 | `folke/flash.nvim` | Normal-mode jump labels on `<leader>j` only. Set `modes.char.enabled = false` and `modes.search.enabled = false`. Load on invocation. |
@@ -170,17 +176,22 @@ Load optional overrides from gitignored `lua/azalea/local.lua`. Core supplies th
 | --- | --- |
 | `colorscheme` | Unset by default (defaults to `catppuccin-mocha` on confirmed RGB terminals). Selecting any `catppuccin*` flavor keeps the Core Catppuccin provider enabled under the truecolor gate; selecting a non-Catppuccin scheme disables the Core Catppuccin spec and applies the override. |
 | `icon_style` | `"ascii"` by default. Choose `"glyph"` explicitly. |
-| `autoformat` | `false` by default. Opt in explicitly to format on save. |
-| `features.*` | Boolean switches, all `false` by default. They cover each Tier-2 module and `features.osc52_bidirectional`. |
-| `tools.*` | Boolean switches keyed by catalog ID, all `false` by default. Reference IDs are `octo`, `leetcode`, and `lazygit`. Enabling a tool makes its entry point available after provisioning. |
+| `autoformat` | Defaults to `false`. `v0.1` validates and stores this value without registering a save hook. Opt-in formatting starts in `v0.2`. |
+| `largefile` | Optional threshold table `{ max_bytes = 1048576, max_lines = 25000 }` (1 MiB or 25,000 lines, inclusive) for the automatic large-file reading tier. |
+| `features.*` | Boolean switches, all `false` by default. Only `features.osc52_bidirectional` is active in `v0.1`. Tier-2 switches take effect in `v0.2`. |
+| `tools.*` | Boolean switches keyed by catalog ID, all `false` by default. Reference IDs are `octo`, `leetcode`, and `lazygit`. From `v0.3`, enabling a tool makes its entry point available after provisioning. |
 | `toolchains` | Optional map of declared host executable paths (e.g., `clangd`, `clang_format`, `fzf`, `rg`, `fd`, `gh`) passed directly to consumers without mutating global `PATH`. |
-| `projects` | Optional map keyed by trusted canonical project root paths for project-specific tool bindings, using structured entries such as `cpp_lsp = { server = "ccls", cmd = "/usr/bin/ccls", args = { "-v=-2" } }` or a project-specific formatter executable. |
+| `projects` | Optional map keyed by trusted project root paths (expanded and canonicalized on load) for project-specific tool bindings, using `toolchains = { ... }` for plain CLI executables (such as `rg`, `fd`, `fzf`, `git`, `clang_format`) and structured entries such as `cpp_lsp = { server = "ccls", cmd = "/usr/bin/ccls", args = { "-v=-2" } }`. |
 
 ```lua
 return {
   colorscheme = nil,
   icon_style = "ascii",
   autoformat = false,
+  largefile = {
+    max_bytes = 1048576,
+    max_lines = 25000,
+  },
   features = {
     mini_ai = false,
     mini_pairs = false,
@@ -212,6 +223,7 @@ return {
   },
   projects = {
     -- ["~/src/example-cpp"] = {
+    --   toolchains = { rg = "/usr/bin/rg" },
     --   cpp_lsp = { server = "ccls", cmd = "/usr/bin/ccls", args = { "-v=-2" } },
     -- },
   },
@@ -232,7 +244,7 @@ return {
 
 ### REQ-TOOL-01
 
-Resolve executables from a trusted project override, then a declared host executable, then a verified managed artifact. Pass the selected executable and arguments directly to the consumer, and scope any environment changes to the subprocess. Keep the editor's global `PATH` intact. Report missing or incompatible commands and drift through `:checkhealth azalea`. Verify managed binaries by platform, ABI, and digest before use.
+Resolve executables from a trusted project override, then a declared host executable, then a verified managed artifact, and finally read-only host `PATH` discovery when higher tiers are unset or unprovisioned (halting immediately on any broken explicit project or host binding without silent fallback). Pass the selected executable and arguments directly to the consumer, and scope any environment changes to the subprocess. Keep the editor's global `PATH` intact. Report missing or incompatible commands and drift through `:checkhealth azalea`. Verify managed binaries by platform, ABI, and digest before use. The managed tier is unprovisioned in `v0.1`.
 
 ### REQ-TOOL-02
 
@@ -266,9 +278,9 @@ Capture outgoing copy bytes and the absence of default queries in a PTY. Record 
 
 ### REQ-OPS-02
 
-Start the tunable large-file tier at **1 MiB or 25,000 lines**, checking size before reading and line count afterward. Retain filetype, highlighting, folds, and semantic tokens where available. Defer auxiliary blame, idle lint, inlay hints, automatic previews, repeated symbol refresh, and decorative redraws. Keep animations off by default. Provide an explicit plain-read path for pathological files.
+Start the tunable large-file tier at **1 MiB or 25,000 lines**, checking size before reading and line count afterward. Retain filetype, highlighting, folds, and semantic tokens where available. Defer auxiliary blame, idle lint, inlay hints, automatic previews, repeated symbol refresh, and decorative redraws. Keep animations off by default. Use `:AzaleaPlainRead [file]` for read-only viewing without highlighting. Use `:AzaleaPlainRead!` only to discard unsaved edits. Return to normal reading with `:edit`.
 
-Use the nearest ancestor `.git` marker for repository cwd, including linked worktrees. Outside a repository use the deepest attached LSP workspace containing the buffer, then window-local cwd. Make the chosen root inspectable. Language server workspace, compilation database, and formatter configuration discovery retain their own project rules.
+Use the nearest ancestor `.git` marker for repository cwd, including linked worktrees. Outside a repository use the deepest attached LSP workspace containing the buffer, then window-local cwd. Inspect the selected root with `:AzaleaRoot`. Language server workspace, compilation database, and formatter configuration discovery retain their own project rules.
 
 ### REQ-OPS-03
 

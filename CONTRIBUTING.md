@@ -103,22 +103,40 @@ Keep changes within the [product requirements](docs/PRD.md) and [roadmap](docs/R
 - Use native-first Neovim **>= 0.12.0**, reference **0.12.6**, and standalone `folke/lazy.nvim` without inheritance from third-party distributions. Set `install.missing = false` and `checker.enabled = false` for zero network I/O at ordinary startup.
 - Verify `install.sh` staging and timestamped XDG backup and restore (stored outside the repository checkout). Probe Neovim executable compatibility before altering the installation. Populate selected locked repositories at their pinned commits (or run `:Lazy restore` against a disposable lock copy), verify every selected `HEAD` SHA and loadability against the original shipped `lazy-lock.json`, and allow unselected Tier-2 and Tier-3 entries to remain absent. Never run `nvim --headless "+Lazy! sync" +qa` during installation or updates. [Installer contract](docs/PRD.md#installer-contract)
 - Preserve the [plugin tiers and single-owner rules](docs/PRD.md#local-configuration). Keep `autoformat = false`, bind executables explicitly without mutating global `PATH`, and keep Tier-2 and Tier-3 features off by default.
-- Follow the [Base UI contract](docs/PRD.md#base-ui). Keep native console components in `poryatlas/devon.nvim` and host configuration in the thin `lua/azalea/ui/` bridge. Verify that standalone clients load Devon directly, check `devon.api_level` and `devon.has(...)`, and work independently of Azalea. [Toolkit design](docs/UI_TOOLKIT_DESIGN.md)
-- Keep the catalog pure data outside editor core. Provision monorepo clients through validated `subdir` paths after verifying the pinned checkout `commit`, and keep credentials and domain logic with the external tool. [Frontend contracts](docs/PRD.md#external-tools)
+- Follow the [Base UI contract](docs/PRD.md#base-ui). Keep native console components in `poryatlas/devon.nvim` and host configuration in the thin `lua/azalea/ui/` bridge. Run the same console fixture standalone and inside Azalea with the pinned Devon `v0.1.0`. Verify that clients load Devon directly, check `devon.api_level >= 1`, and query required features with `devon.has(...)`. [Toolkit design](docs/UI_TOOLKIT_DESIGN.md)
+- For `v0.3`, keep the catalog pure data outside editor core. Provision monorepo clients through validated `subdir` paths after verifying the pinned checkout `commit`, and keep credentials and domain logic with the external tool. [Frontend contracts](docs/PRD.md#external-tools)
 
 <a name="contributing-verification"></a>
 
 ## Verification and Bilingual Documentation
 
-From `v0.1` onward, follow the [CI workflow](.github/workflows/ci.yml). Format Lua across the entire repository (including `clients/nvim/`) with StyLua using two-space indentation and run `sh -n` on changed POSIX hooks and launchers, including `install.sh` when present. Use disposable `NVIM_APPNAME` and temporary XDG roots for post-`VimEnter` offline headless tests on Neovim `0.12.0` and `0.12.6`. Keep default tests offline and deterministic. Use explicit opt-in for live network or authenticated backend tests.
+Follow the [CI workflow](.github/workflows/ci.yml). From the repository root, run `stylua --check .` with StyLua 2.1.0 and two-space indentation. Run `sh -n` separately on `install.sh`, each `tests/*.sh` script and each POSIX hook. Unit tests need Neovim and Linux network namespaces and can run without plugin mirrors.
 
-Report commands, versions, and pass, fail, or unavailable results in the pull request. Include the reason for unavailable checks or versions.
+```sh
+unshare -rn true && sh tests/run.sh --unit
+```
+
+For full verification, follow the [acceptance guide](specs/001-v01-foundation/quickstart.md). Set `NVIM_0120` and `NVIM_0126` to absolute paths for Neovim `0.12.0` and `0.12.6`. Export `AZALEA_PLUGIN_CACHE` as an absolute directory outside the checkout containing 9 bare mirrors named `<name>.git`. The installer also reads this variable. For optional online preparation, select a new cache path with an existing parent and run `"$NVIM_0120" --headless -u NONE -i NONE --noplugin -l tests/prepare.lua` separately. The tests isolate `NVIM_APPNAME` and XDG roots and check post-`VimEnter` behavior offline.
+
+```sh
+(
+  set -eu
+  python3 tests/mirrors.py
+  for bin in "$NVIM_0120" "$NVIM_0126"; do
+    NVIM_BIN="$bin" sh tests/run.sh
+    NVIM_BIN="$bin" python3 tests/pty_osc52_spec.py
+    NVIM_BIN="$bin" sh tests/smoke.sh startup oil health
+  done
+)
+```
+
+Opt in explicitly to live network or authenticated backend tests. Report commands, versions, and pass, fail, or unavailable results in the pull request. Include the reason for unavailable checks or versions.
 
 | Verification tier | Coverage |
 | --- | --- |
-| Offline headless | Smoke and contract checks, including staged install and restore, locked plugin loading, parser queries, and Base UI. |
+| Offline headless | Smoke and contract checks, including staged install and restore, locked plugin loading, navigation, and Base UI. |
 | PTY / OSC 52 | Terminal behavior and clipboard sequences captured through a pseudo-terminal. |
-| Live LSP / external frontend | Runs with real LSP servers or external Neovim-frontend tools. |
+| Live LSP / external frontend | Unavailable in `v0.1`. Record real servers and external tools separately when supported. |
 
 Update `README`, `docs/PRD`, `docs/ROADMAP`, and `CONTRIBUTING` with their `.zh-CN.md` counterparts in the same change. Align section order, stable anchors, numbers, plugin names, and milestones. Check all relative links and fragments. Keep UTF-8, final newlines, and clean whitespace. Use generic examples and placeholder paths.
 

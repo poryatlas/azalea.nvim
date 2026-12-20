@@ -4,7 +4,7 @@
 
 # Azalea.nvim Roadmap
 
-Azalea.nvim is in the specification and roadmap phase before `v0.1` implementation. This roadmap tracks planned product releases.
+The `v0.1` implementation and its test suites are in the repository. Azalea.nvim `v0.1` remains unreleased. Later milestones describe planned work.
 
 <a name="roadmap-overview"></a>
 
@@ -26,10 +26,12 @@ Azalea.nvim is in the specification and roadmap phase before `v0.1` implementati
 
 ### Deliverables
 
-- Ship POSIX `install.sh --check`, `--install`, and `--restore <id>`. Default to staged copy, offer `--symlink`, and keep timestamped backups of the affected XDG config, data, state, and cache directories outside the repository checkout (under `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`). Probe the selected Neovim executable first and document the source-build path and older-Git checkout fallback when needed.
-- Build on Neovim `0.12.0` with `0.12.6` as the reference. Pin standalone `folke/lazy.nvim` and Core editing and navigation plugins in `lazy-lock.json`. Populate selected repositories at their locked SHAs (or run `:Lazy restore` against a disposable lock copy), verify every selected `HEAD` SHA and plugin loadability against the original shipped lock, and allow unselected Tier-2/Tier-3 entries to remain absent. Disable startup installs and update checks.
-- Add `poryatlas/devon.nvim` and a thin `lua/azalea/ui/` host bridge for theme setup, the global `mini.input` and `fzf-lua` adapters, and single-line `mini.statusline` progress. Lock provisioning requires the published Devon `v0.1.0` tag and its peeled commit SHA. Ship keyboard-only SSH defaults and the large-file reading tier. [Toolkit design](UI_TOOLKIT_DESIGN.md)
-- Add `:checkhealth azalea` and isolated CI coverage for shell syntax and Neovim config startup on `0.12.0` and `0.12.6`.
+- The POSIX installer supports `sh install.sh --check`, `--install`, and `--restore <id>`. Default to staged copy, offer `--symlink`, and keep timestamped backups of the affected managed XDG config and plugin data destinations outside the repository checkout (under `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`) while leaving live XDG state (`undo/`, `shada/`, sessions) and cache untouched. Probe the selected Neovim executable first and document the source-build path and older-Git checkout fallback when needed.
+- Build on Neovim `0.12.0` with `0.12.6` as the reference. `lazy-lock.json` pins the first 9 [Core repositories](PRD.md#tier-1), including standalone `folke/lazy.nvim`. Populate selected repositories at their locked SHAs (or run `:Lazy restore` against a disposable lock copy), verify every selected `HEAD` SHA and plugin loadability against the original shipped lock, and allow unselected Tier-2/Tier-3 entries to remain absent. Disable startup installs and update checks.
+- Add `poryatlas/devon.nvim` and a thin `lua/azalea/ui/` host bridge for theme setup, the global `mini.input` and `fzf-lua` adapters, and single-line `mini.statusline` progress. Pin [Devon `v0.1.0`](https://github.com/poryatlas/devon.nvim/releases/tag/v0.1.0) at commit `edddb3b8d8ca78729a8a92ef063f3004d76e8c21` in `lazy-lock.json`. Ship keyboard-only SSH defaults and the large-file reading tier. [Toolkit design](UI_TOOLKIT_DESIGN.md)
+- Run `:checkhealth azalea` for passive diagnostics. CI checks shell syntax and runs the isolated suites on Neovim `0.12.0` and `0.12.6`.
+
+Follow the [validation guide](../specs/001-v01-foundation/quickstart.md) to prepare the mirrors and export `AZALEA_PLUGIN_CACHE`. For each version, set `NVIM_BIN` to its absolute executable path and export it. From the repository root, run `sh tests/run.sh` for the offline suites, `sh tests/smoke.sh startup oil health` for startup checks and `python3 tests/pty_osc52_spec.py` for PTY evidence.
 
 <a name="v01-exit-criteria"></a>
 

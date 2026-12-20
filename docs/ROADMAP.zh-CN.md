@@ -4,7 +4,7 @@
 
 # Azalea.nvim 路线图
 
-Azalea.nvim 处于 `v0.1` 实现前的规格与路线图阶段。本路线图记录计划中的产品发布。
+仓库已包含 `v0.1` 的实现及测试套件。Azalea.nvim `v0.1` 尚未正式发布。后续里程碑为计划中的工作。
 
 <a name="roadmap-overview"></a>
 
@@ -26,10 +26,12 @@ Azalea.nvim 处于 `v0.1` 实现前的规格与路线图阶段。本路线图记
 
 ### 交付项
 
-- 提供 POSIX `install.sh --check`、`--install` 和 `--restore <id>`。默认暂存后复制，提供 `--symlink`，并在仓库检出目录之外（默认 `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`）保留受影响的 XDG 配置、数据、状态和缓存目录的带时间戳备份。优先探测所选 Neovim 可执行文件，按需记录源码构建路径和旧版 Git 检出回退路径。
-- 基于 Neovim `0.12.0`，以 `0.12.6` 为参考版本。在 `lazy-lock.json` 中固定独立的 `folke/lazy.nvim` 和 Core 编辑与导航插件。将选定仓库检出到锁定 SHA（或针对一次性锁文件副本执行 `:Lazy restore`），按原始随附锁文件验证每个选定仓库的 `HEAD` SHA 和插件可加载性，允许未启用的 Tier-2/Tier-3 条目保持缺失。关闭启动时安装与更新检查。
-- 引入 `poryatlas/devon.nvim`，通过精简的 `lua/azalea/ui/` 宿主桥接层配置主题、全局 `mini.input` 与 `fzf-lua` 适配器以及 `mini.statusline` 单行进度。按锁文件安装前须发布 Devon `v0.1.0` 标签并记录其解引用后的提交 SHA。提供默认纯键盘 SSH 操作和大文件阅读模式。[工具包设计](UI_TOOLKIT_DESIGN.md)
-- 提供 `:checkhealth azalea` 和隔离的 CI 验证，包括 shell 语法及 Neovim `0.12.0`、`0.12.6` 的配置启动。
+- POSIX 安装脚本支持 `sh install.sh --check`、`--install` 和 `--restore <id>`。默认暂存后复制，提供 `--symlink`，并在仓库检出目录之外（默认 `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`）保留受影响的托管 XDG 配置与插件数据目标的带时间戳备份，同时保持实时 XDG 状态（`undo/`、`shada/`、会话）与缓存目录不动。优先探测所选 Neovim 可执行文件，按需记录源码构建路径和旧版 Git 检出回退路径。
+- 基于 Neovim `0.12.0`，以 `0.12.6` 为参考版本。`lazy-lock.json` 锁定前 9 个 [Core 仓库](PRD.zh-CN.md#tier-1)，包括独立的 `folke/lazy.nvim`。将选定仓库检出到锁定 SHA（或针对一次性锁文件副本执行 `:Lazy restore`），按原始随附锁文件验证每个选定仓库的 `HEAD` SHA 和插件可加载性，允许未启用的 Tier-2/Tier-3 条目保持缺失。关闭启动时安装与更新检查。
+- 引入 `poryatlas/devon.nvim`，通过精简的 `lua/azalea/ui/` 宿主桥接层配置主题、全局 `mini.input` 与 `fzf-lua` 适配器以及 `mini.statusline` 单行进度。在 `lazy-lock.json` 中锁定 [Devon `v0.1.0`](https://github.com/poryatlas/devon.nvim/releases/tag/v0.1.0) 对应的提交 `edddb3b8d8ca78729a8a92ef063f3004d76e8c21`。提供默认纯键盘 SSH 操作和大文件阅读模式。[工具包设计](UI_TOOLKIT_DESIGN.md)
+- 运行 `:checkhealth azalea` 获取被动诊断。CI 检查 shell 语法，并在 Neovim `0.12.0` 和 `0.12.6` 上运行隔离测试套件。
+
+按照[验证指南](../specs/001-v01-foundation/quickstart.md)准备镜像并导出 `AZALEA_PLUGIN_CACHE`。分别将 `NVIM_BIN` 设为各版本可执行文件的绝对路径并导出。在仓库根目录运行 `sh tests/run.sh` 执行离线测试，运行 `sh tests/smoke.sh startup oil health` 检查启动行为，并运行 `python3 tests/pty_osc52_spec.py` 收集 PTY 证据。
 
 <a name="v01-exit-criteria"></a>
 
