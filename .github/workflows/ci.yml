@@ -461,7 +461,6 @@ jobs:
           fd --version
           rg --version
           flock --version
-          unshare -rn true
 
           # Pinned official release SHA-256 digests for nvim-linux-x86_64.tar.gz.
           for spec in \
@@ -495,6 +494,13 @@ jobs:
         shell: sh
         run: |
           set -eu
+          # Hosted Ubuntu can deny unprivileged UID maps. Create only the
+          # network namespace as root, then run each suite as the runner.
+          offline() {
+            sudo -n /usr/bin/unshare --net --setgid="$(id -g)" --setuid="$(id -u)" -- \
+              /usr/bin/env -i HOME="$HOME" PATH="$PATH" LANG=C.UTF-8 \
+              AZALEA_PLUGIN_CACHE="$AZALEA_PLUGIN_CACHE" NVIM_BIN="$nvim_bin" "$@"
+          }
           scratch=$(mktemp -d "$RUNNER_TEMP/azalea-tests.XXXXXXXX")
           trap 'rm -rf "$scratch"' EXIT
           for nvim_bin in "$NVIM_0120" "$NVIM_0126"; do
@@ -510,9 +516,9 @@ jobs:
             assert(loadfile(path))
           end
           LUA
-            NVIM_LOG_FILE=/dev/null unshare -rn -- "$nvim_bin" --headless -u NONE -i NONE --noplugin -l "$scratch/syntax.lua" "$scratch/lua-files.bin"
+            offline env NVIM_LOG_FILE=/dev/null "$nvim_bin" --headless -u NONE -i NONE --noplugin -l "$scratch/syntax.lua" "$scratch/lua-files.bin"
 
-            NVIM_BIN="$nvim_bin" sh tests/run.sh
-            NVIM_BIN="$nvim_bin" python3 tests/pty_osc52_spec.py
-            NVIM_BIN="$nvim_bin" sh tests/smoke.sh startup oil health
+            offline sh tests/run.sh --isolated
+            offline python3 tests/pty_osc52_spec.py --isolated
+            offline sh tests/smoke.sh --isolated startup oil health
           done

@@ -1,6 +1,10 @@
 #!/bin/sh
 # Each mode boots its own fresh copy. Only the editor process tree is traced.
 set -eu
+if [ "${1:-}" != --isolated ]; then
+  exec unshare -rn -- sh "$0" --isolated "$@"
+fi
+shift
 root=$(CDPATH='' cd -P -- "$(dirname -- "$0")/.." && pwd)
 : "${AZALEA_PLUGIN_CACHE:?Set the absolute path to nine preverified bare mirrors}"
 export NVIM_BIN="${NVIM_BIN:-nvim}" GIT_BIN="${GIT_BIN:-git}"
@@ -10,7 +14,7 @@ trap 'rm -rf -- "$tmp"' EXIT
 export AZALEA_SMOKE_PRE="$root/tests/smoke_pre.lua" AZALEA_SMOKE_POST="$root/tests/smoke_post.lua"
 trace_calls=trace=connect,sendto,sendmsg,sendmmsg
 can_trace=0
-if command -v strace >/dev/null && unshare -rn -- strace -f -s 0 -e "$trace_calls" -o /dev/null true 2>/dev/null; then
+if command -v strace >/dev/null && strace -f -s 0 -e "$trace_calls" -o /dev/null true 2>/dev/null; then
   can_trace=1
 fi
 
@@ -31,8 +35,8 @@ smoke() {
   export XDG_STATE_HOME="$run/state" XDG_CACHE_HOME="$run/cache"
   mkdir -m 700 "$HOME" "$XDG_RUNTIME_DIR" "$run/project"
   cd "$run/project"
-  unshare -rn -- python3 "$root/tests/mirrors.py"
-  unshare -rn -- sh "$root/install.sh" --install --plugin-cache "$AZALEA_PLUGIN_CACHE"
+  python3 "$root/tests/mirrors.py"
+  sh "$root/install.sh" --install --plugin-cache "$AZALEA_PLUGIN_CACHE"
   profile="$XDG_CONFIG_HOME/$NVIM_APPNAME/lua/azalea/local.lua"
   [ ! -e "$profile" ] && [ ! -L "$profile" ] || exit 1
   export AZALEA_SMOKE_MODE="$mode" AZALEA_SMOKE_MARKER="$run/ok"
@@ -43,7 +47,7 @@ smoke() {
     set -- strace -f -s 0 -e "$trace_calls" -o "$run/trace" -- "$@"
   fi
   rc=0
-  timeout -k 2 15 unshare -rn -- "$@" 2>"$run/stderr" || rc=$?
+  timeout -k 2 15 "$@" 2>"$run/stderr" || rc=$?
   if [ "$rc" -ne 0 ] || [ ! -f "$run/ok" ] || [ "$(cat "$run/ok")" != ok ] || [ -s "$run/stderr" ]; then
     echo "Smoke failed for $NVIM_BIN ($mode), exit $rc" >&2
     cat "$run/stderr" >&2
