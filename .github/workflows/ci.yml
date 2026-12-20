@@ -36,9 +36,9 @@ jobs:
             sh -n "$hook"
             test -x "$hook"
           done
-          if [ -f install.sh ]; then
-            sh -n install.sh
-          fi
+          for script in install.sh tests/*.sh; do
+            if [ -f "$script" ]; then sh -n "$script"; fi
+          done
           empty_tree=$(git hash-object -t tree --stdin </dev/null)
           ws_log=$(mktemp "${TMPDIR:-/tmp}/azalea-ws.XXXXXX")
           trap 'rm -f "$ws_log"' EXIT
@@ -445,13 +445,23 @@ jobs:
           version: v2.1.0
           args: --check .
 
-      - name: Smoke-test Lua and config entry on Neovim 0.12.0 and 0.12.6
-        if: hashFiles('**/*.lua', 'stylua.toml') != ''
+      - name: Prepare host tools and Neovim 0.12.0 and 0.12.6
         shell: sh
         run: |
           set -eu
-          scratch=$(mktemp -d "${TMPDIR:-/tmp}/azalea-nvim-ci.XXXXXX")
-          trap 'rm -rf "$scratch"' EXIT
+          sudo apt-get update
+          sudo apt-get install -y fzf ripgrep fd-find util-linux strace tmux
+          scratch=$(mktemp -d "$RUNNER_TEMP/azalea-ci.XXXXXXXX")
+          mkdir "$scratch/bin"
+          ln -s "$(command -v fdfind)" "$scratch/bin/fd"
+          export PATH="$scratch/bin:$PATH"
+          echo "$scratch/bin" >>"$GITHUB_PATH"
+          fzf_version=$(fzf --version | awk 'NR == 1 {print $1}')
+          dpkg --compare-versions "$fzf_version" ge 0.36.0
+          fd --version
+          rg --version
+          flock --version
+          unshare -rn true
 
           # Pinned official release SHA-256 digests for nvim-linux-x86_64.tar.gz.
           for spec in \
@@ -463,13 +473,31 @@ jobs:
             url="https://github.com/neovim/neovim/releases/download/v${version}/${tarball}"
             curl -fsSL "$url" -o "$scratch/${tarball}"
             printf '%s  %s\n' "$expected_sha" "$scratch/${tarball}" | sha256sum -c -
-            rm -rf "$scratch/nvim-${version}"
             mkdir -p "$scratch/nvim-${version}"
             tar -xzf "$scratch/${tarball}" -C "$scratch/nvim-${version}" --strip-components=1
             nvim_bin="$scratch/nvim-${version}/bin/nvim"
 
             "$nvim_bin" --version | head -n 1
+          done
+          echo "NVIM_0120=$scratch/nvim-0.12.0/bin/nvim" >>"$GITHUB_ENV"
+          echo "NVIM_0126=$scratch/nvim-0.12.6/bin/nvim" >>"$GITHUB_ENV"
+          echo "AZALEA_PLUGIN_CACHE=$scratch/mirrors" >>"$GITHUB_ENV"
 
+      - name: Fetch and verify the nine locked mirrors before isolation
+        shell: sh
+        run: |
+          set -eu
+          NVIM_LOG_FILE=/dev/null "$NVIM_0120" --headless -u NONE -i NONE --noplugin -l tests/prepare.lua
+          python3 tests/mirrors.py
+          chmod -R a-w "$AZALEA_PLUGIN_CACHE"
+
+      - name: Run offline suites, PTY and traced startup checks on both Neovim versions
+        shell: sh
+        run: |
+          set -eu
+          scratch=$(mktemp -d "$RUNNER_TEMP/azalea-tests.XXXXXXXX")
+          trap 'rm -rf "$scratch"' EXIT
+          for nvim_bin in "$NVIM_0120" "$NVIM_0126"; do
             # 1. Syntax-check every tracked Lua file across the entire repository (NUL-delimited for UTF-8 paths).
             git ls-files -z -- '*.lua' >"$scratch/lua-files.bin"
             cat >"$scratch/syntax.lua" <<'LUA'
@@ -482,82 +510,9 @@ jobs:
             assert(loadfile(path))
           end
           LUA
-            "$nvim_bin" --headless -u NONE -i NONE --noplugin -l "$scratch/syntax.lua" "$scratch/lua-files.bin"
+            NVIM_LOG_FILE=/dev/null unshare -rn -- "$nvim_bin" --headless -u NONE -i NONE --noplugin -l "$scratch/syntax.lua" "$scratch/lua-files.bin"
 
-            # 2. Smoke-test post-VimEnter offline config startup in disposable isolated roots.
-            if [ -f init.lua ]; then
-              run_root="$scratch/run-${version}"
-              mkdir -p "$run_root/config" "$run_root/data" "$run_root/state" "$run_root/cache"
-              marker="$run_root/vim-enter.ok"
-              stderr_log="$run_root/stderr.log"
-
-              if [ -f install.sh ] && [ -f lazy-lock.json ]; then
-                NVIM_APPNAME=azalea-ci \
-                  XDG_CONFIG_HOME="$run_root/config" \
-                  XDG_DATA_HOME="$run_root/data" \
-                  XDG_STATE_HOME="$run_root/state" \
-                  XDG_CACHE_HOME="$run_root/cache" \
-                  NVIM_BIN="$nvim_bin" \
-                  sh install.sh --install --symlink
-              else
-                ln -s "$PWD" "$run_root/config/azalea-ci"
-              fi
-
-              # Run via -c (after init.lua registers its VimEnter hooks, before VimEnter fires)
-              # and drain scheduled startup callbacks before asserting readiness.
-              cat >"$scratch/post_vim_enter.lua" <<'LUA'
-          local marker = assert(vim.env.AZALEA_CI_MARKER)
-          local function finish()
-            if vim.v.vim_did_enter ~= 1 then
-              io.stderr:write("VimEnter did not complete\n")
-              vim.cmd("cquit 1")
-              return
-            end
-            if vim.v.errmsg ~= "" then
-              io.stderr:write(vim.v.errmsg .. "\n")
-              vim.cmd("cquit 1")
-              return
-            end
-            local fh = assert(io.open(marker, "w"))
-            fh:write("ok\n")
-            fh:close()
-            vim.cmd("qa!")
-          end
-          local function schedule_finish()
-            vim.schedule(function()
-              vim.schedule(finish)
-            end)
-          end
-          if vim.v.vim_did_enter == 1 then
-            schedule_finish()
-          else
-            vim.api.nvim_create_autocmd("VimEnter", {
-              once = true,
-              callback = schedule_finish,
-            })
-          end
-          LUA
-
-              if unshare -rn true >/dev/null 2>&1; then
-                if ! NVIM_APPNAME=azalea-ci \
-                  XDG_CONFIG_HOME="$run_root/config" \
-                  XDG_DATA_HOME="$run_root/data" \
-                  XDG_STATE_HOME="$run_root/state" \
-                  XDG_CACHE_HOME="$run_root/cache" \
-                  AZALEA_CI_MARKER="$marker" \
-                  timeout -k 5 30 unshare -rn -- "$nvim_bin" --headless -i NONE \
-                    -c "luafile $scratch/post_vim_enter.lua" 2>"$stderr_log"; then
-                  cat "$stderr_log" >&2
-                  exit 1
-                fi
-              else
-                printf '%s\n' 'azalea.nvim: unshare -rn unavailable; refusing to skip offline network isolation.' >&2
-                exit 1
-              fi
-              if [ -s "$stderr_log" ]; then
-                cat "$stderr_log" >&2
-                exit 1
-              fi
-              test -f "$marker"
-            fi
+            NVIM_BIN="$nvim_bin" sh tests/run.sh
+            NVIM_BIN="$nvim_bin" python3 tests/pty_osc52_spec.py
+            NVIM_BIN="$nvim_bin" sh tests/smoke.sh startup oil health
           done

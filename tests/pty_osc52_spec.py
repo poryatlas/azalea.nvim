@@ -1,0 +1,257 @@
+"""Exercise the real TUI directly and through an isolated tmux server."""
+import base64
+from contextlib import contextmanager
+import fcntl
+import json
+import os
+from pathlib import Path
+import pty
+import re
+import select
+import signal
+import struct
+import subprocess
+import sys
+import tempfile
+import termios
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+OSC52 = re.compile(rb"\x1b\]52;([^;]*);([^\x1b\x07]*)(?:\x1b\\|\x07)")
+DRIVER = r"""
+local serial = 0
+function az_report(ui)
+  local report = { ui = ui, mouse = vim.o.mouse, clipboard = vim.o.clipboard, errors = vim.v.errmsg,
+    lines = vim.api.nvim_buf_get_lines(0, 0, -1, false), provisioned = vim.g.azalea_provisioned,
+    term = vim.env.TERM, tmux = vim.env.TMUX ~= nil }
+  local file = vim.env.HOME .. "/report" .. serial
+  vim.fn.writefile({vim.json.encode(report)}, file .. ".tmp")
+  assert(vim.uv.fs_rename(file .. ".tmp", file))
+  serial = serial + 1
+end
+vim.api.nvim_create_autocmd("VimEnter", {once = true, callback = vim.schedule_wrap(function()
+  assert(vim.v.vim_did_enter == 1)
+  vim.api.nvim_buf_set_lines(0, 0, -1, false, {"abcdef", "xyz123", "END"})
+  az_report()
+end)})
+
+local api = vim.api
+local console, original, detail
+local function snapshot(event)
+  local layout = console.layout
+  local hidden = 0
+  for _, binding in ipairs(console.rebinds) do
+    if binding.name == "tree" and binding.winid == nil then hidden = hidden + 1 end
+  end
+  local tree = layout:winid("tree")
+  az_report({
+    event = event, orientation = layout:orientation(), columns = vim.o.columns,
+    tree = tree or false, hidden = hidden, focused = layout:winid("detail") == api.nvim_get_current_win(),
+    rebound = tree == console.windows.tree and layout:winid("detail") == console.windows.detail,
+    prompt = vim.bo.filetype == "devon_prompt", mode = vim.fn.mode(),
+    detail = api.nvim_get_current_buf() == detail, count = #api.nvim_list_wins(),
+  })
+end
+
+function az_layout()
+  original = api.nvim_get_current_win()
+  console = dofile(vim.env.AZALEA_ROOT .. "/tests/fixtures/standalone_console.lua").open()
+  assert(console.layout:pane("detail"):focus())
+  detail = api.nvim_get_current_buf()
+  console.layout:on("orientation", vim.schedule_wrap(function() snapshot("resize") end))
+  snapshot("layout")
+end
+
+function az_filter()
+  api.nvim_create_autocmd("InsertEnter", {
+    once = true, callback = vim.schedule_wrap(function() snapshot("filter") end),
+  })
+  local prompt = console:filter(function(value)
+    snapshot("submitted:" .. tostring(value))
+  end)
+  prompt:on("change", function(value)
+    if value == "az" or value == "azal" then snapshot("typed") end
+  end)
+end
+
+function az_close()
+  console:destroy()
+  vim.schedule(function()
+    vim.cmd("redraw!")
+    local stray = false
+    for row = 1, vim.o.lines do
+      for col = 1, vim.o.columns do
+        local ch = vim.fn.screenstring(row, col)
+        if ch == "╭" or ch == "╮" or ch == "╰" or ch == "╯" then stray = true end
+      end
+    end
+    az_report({ event = "destroyed", original = vim.deep_equal(api.nvim_list_wins(), {original}),
+      stray = stray, messages = vim.fn.execute("messages") })
+  end)
+end
+"""
+
+
+def resize(fd, rows, cols):
+    fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+
+
+@contextmanager
+def terminal(home, command, env, tmux):
+    server = ["tmux", "-S", str(home / "mux")]
+    if tmux:
+        conf = home / "tmux.conf"
+        conf.write_text("set -s set-clipboard on\nset -g default-terminal tmux-256color\n"
+                        "set -as terminal-features ',xterm*:clipboard'\nset -g status off\n")
+        command = [*server, "-f", str(conf), "new-session", *command]
+    pid, fd = pty.fork()
+    if not pid:
+        try:
+            os.chdir(home)
+            resize(0, 32, 120)
+            env["SSH_TTY"] = os.ttyname(0)
+            os.execvpe(command[0], command, env)
+        finally:
+            os._exit(127)
+    exited = False
+    try:
+        yield fd
+        os.write(fd, b":qa!\r")
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            child, status = os.waitpid(pid, os.WNOHANG)
+            if child:
+                exited = True
+                assert status == 0, f"TUI exit status {status}"
+                break
+            time.sleep(0.02)
+        else:
+            raise AssertionError("TUI did not exit")
+    finally:
+        os.close(fd)
+        if not exited:
+            if tmux:
+                subprocess.run([*server, "kill-server"], env=env, stderr=subprocess.DEVNULL, timeout=5)
+            if os.waitpid(pid, os.WNOHANG)[0] == 0:
+                os.kill(pid, signal.SIGKILL)
+                os.waitpid(pid, 0)
+
+
+def exercise(home, fd, tmux):
+    output = bytearray()
+    cases = [
+        (b"", ["abcdef", "xyz123", "END"], None),
+        (b"ggyyGp", ["abcdef", "xyz123", "END", "abcdef"], None),
+        (b'gg0vl"+y', None, b"ab"),
+        (b'3G0vl"*y', None, b"EN"),
+        (b'3G$"+p', ["abcdef", "xyz123", "ENDab", "abcdef"], None),
+        (b'G$"*p', ["abcdef", "xyz123", "ENDab", "abcdefEN"], None),
+        (b'gg"+yy', None, b"abcdef\n"),
+        (b'G"+p', ["abcdef", "xyz123", "ENDab", "abcdefEN", "abcdef"], None),
+        (b'gg0\x16jl"+y', None, b"ab\nxy\n"),
+        (b'gg0"+p', ["aabbcdef", "xxyyz123", "ENDab", "abcdefEN", "abcdef"], None),
+    ]
+    copies = []
+    serial = 0
+
+    def step(keys):
+        nonlocal serial
+        if isinstance(keys, tuple):
+            resize(fd, *keys)
+        elif keys:
+            os.write(fd, keys)
+        report = home / f"report{serial}"
+        serial += 1
+        deadline = time.monotonic() + 6
+        while True:
+            if time.monotonic() >= deadline:
+                raise AssertionError(f"no result for {keys!r}, TUI tail {output[-350:]!r}")
+            if select.select([fd], [], [], 0.1)[0]:
+                output.extend(os.read(fd, 65536))
+                assert all(data != b"?" for _, data in OSC52.findall(output)), f"clipboard query at {keys!r}"
+            elif report.exists():
+                break
+        state = json.loads(report.read_text())
+        assert state["provisioned"] and not state["errors"], state
+        assert state["tmux"] == tmux, state
+        assert state["term"] == ("tmux-256color" if tmux else "xterm-256color"), state
+        assert state["mouse"] == state["clipboard"] == "", state
+        actual = [base64.b64decode(data, validate=True) for _, data in OSC52.findall(output)]
+        assert actual == copies, (keys, actual, copies)
+        return state
+
+    for keys, lines, payload in cases:
+        if payload is not None:
+            copies.append(payload)
+        state = step(keys + b":lua az_report()\r" if keys else b"")
+        if lines is not None:
+            assert state["lines"] == lines, (keys, state)
+
+    # Exercise the same fixture while a detail widget and then an embedded
+    # filter own the active pane. Synchronize on Devon events, never sleeps.
+    previous_tree = None
+    narrow = False
+    for action, event, hidden_count, text in [
+        (b":lua az_layout()\r", "layout", 0, None),
+        ((12, 40), "resize", 1, None),
+        ((32, 120), "resize", 1, None),
+        (b":lua az_filter()\r", "filter", 1, ""),
+        (b"az", "typed", 1, "az"),
+        ((12, 40), "resize", 2, "az"),
+        (b"al", "typed", 2, "azal"),
+        ((32, 120), "resize", 2, "azal"),
+        (b"ea\r", "submitted:azalea", 2, None),
+    ]:
+        state = step(action)
+        ui = state["ui"]
+        if isinstance(action, tuple):
+            narrow = action == (12, 40)
+        assert ui["event"] == event and ui["hidden"] == hidden_count, ui
+        assert ui["focused"] and ui["rebound"], ui
+        assert ui["columns"] == (40 if narrow else 120), ui
+        assert ui["orientation"] == ("single" if narrow else "horizontal"), ui
+        assert ui["count"] == (2 if narrow else 3), ui
+        if narrow:
+            assert not ui["tree"], ui
+        else:
+            assert ui["tree"] and (event != "resize" or ui["tree"] != previous_tree), ui
+            previous_tree = ui["tree"]
+        if text is None:
+            assert ui["detail"] and not ui["prompt"], ui
+        else:
+            assert ui["prompt"] and ui["mode"] == "i" and state["lines"] == [text], state
+    final = step(b":lua az_close()\r")["ui"]
+    assert final["event"] == "destroyed" and final["original"] and not final["stray"], final
+    assert not re.search(r"\bE\d+:", final["messages"]), final
+
+
+def run(tmux):
+    with tempfile.TemporaryDirectory(prefix="azpty-", dir="/tmp") as directory:
+        home = Path(directory)
+        env = os.environ.copy()
+        for key in ("TMUX", "TMUX_PANE", "NVIM", "VIM", "VIMRUNTIME", "EXINIT", "VIMINIT", "NVIM_LOG_FILE",
+                    "AZALEA_BACKUP_ROOT", "DISPLAY", "WAYLAND_DISPLAY", "LUA_INIT", "LUA_PATH", "LUA_CPATH"):
+            env.pop(key, None)
+        # A bare PTY has no terminal emulator to answer startup colour queries.
+        env.update(NVIM_NOTTYFAST="1", AZALEA_ROOT=str(ROOT), HOME=directory, XDG_RUNTIME_DIR=directory, NVIM_APPNAME="azalea-pty",
+                   TERM="xterm-256color", SHELL="/bin/sh")
+        for kind in ("CONFIG", "DATA", "STATE", "CACHE"):
+            env[f"XDG_{kind}_HOME"] = str(home / kind.lower())
+        for kind in ("CONFIG", "DATA"):
+            env[f"XDG_{kind}_DIRS"] = str(home / (kind.lower() + "-dirs"))
+        subprocess.run([sys.executable, ROOT / "tests/mirrors.py"], env=env, check=True)
+        subprocess.run(["sh", ROOT / "install.sh", "--install", "--plugin-cache", env["AZALEA_PLUGIN_CACHE"]],
+                       env=env, check=True, timeout=180)
+        (home / "driver.lua").write_text(DRIVER)
+        command = [env.get("NVIM_BIN", "nvim"), "-i", "NONE", "-c", 'lua dofile(vim.env.HOME.."/driver.lua")']
+        with terminal(home, command, env, tmux) as fd:
+            exercise(home, fd, tmux)
+        mode = "tmux-256color set-clipboard=on xterm*:clipboard" if tmux else "direct"
+        print(f"PASS PTY OSC 52 and Devon reflow NVIM_NOTTYFAST=1 TERM=xterm-256color {mode}", flush=True)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] != ["--isolated"]:
+        os.execvp("unshare", ["unshare", "-rn", "--", sys.executable, __file__, "--isolated"])
+    run(False)
+    run(True)
