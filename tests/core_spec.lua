@@ -1,0 +1,678 @@
+local fn = vim.fn
+local uv = vim.uv
+local function eq(expected, actual)
+  assert(vim.deep_equal(expected, actual), vim.inspect({ expected = expected, actual = actual }))
+end
+
+local function write(path, text)
+  fn.mkdir(vim.fs.dirname(path), "p")
+  assert(fn.writefile({ text }, path) == 0)
+end
+
+local function unit()
+  local manifest = require("azalea.plugin_manifest")
+  local pins = vim.json.decode(table.concat(fn.readfile(vim.env.AZALEA_ROOT .. "/lazy-lock.json"), "\n"))
+  eq(9, #manifest)
+  eq(9, vim.tbl_count(pins))
+  for _, p in ipairs(manifest) do
+    assert(p.name:match("^[%w._-]+$") and p.name ~= "." and p.name ~= "..")
+    assert(p.repo:match("^[%w._-]+/[%w._-]+$"))
+    local lock = assert(pins[p.name])
+    eq("v0.1", p.release)
+    eq("core", p.tier)
+    eq(lock.branch, p.branch)
+    assert(lock.commit:match("^[0-9a-f]+$") and #lock.commit == 40)
+    pins[p.name] = nil
+  end
+  local config = require("azalea.config")
+  local path = fn.stdpath("config") .. "/lua/azalea/local.lua"
+  local unrelated = vim.env.HOME .. "/other"
+  write(unrelated .. "/lua/azalea/local.lua", 'error("wrong runtimepath")')
+  vim.opt.rtp:prepend(unrelated)
+  eq(false, config.load().autoformat)
+  eq({}, config.diagnostics)
+  local original = vim.notify
+  local warnings = {}
+  vim.notify = function(msg, level)
+    if level == vim.log.levels.WARN then
+      table.insert(warnings, msg)
+    end
+  end
+  for _, invalid in ipairs({ "return {", "return require('absent.nested')", "return 4" }) do
+    write(path, invalid)
+    eq("ascii", config.load().icon_style)
+    eq("error", config.diagnostics[1].level)
+    assert(#config.diagnostics[1].message > 0)
+  end
+  assert(vim.wait(500, function()
+    return #warnings == 3
+  end))
+  vim.notify = original
+  local a, b = vim.env.HOME .. "/a", vim.env.HOME .. "/b"
+  fn.mkdir(a)
+  fn.mkdir(b)
+  assert(uv.fs_symlink(a, vim.env.HOME .. "/linked"))
+  -- A trusted project key is a single directory, even next to a glob match.
+  local literal = vim.env.HOME .. "/repo[1]"
+  fn.mkdir(literal)
+  fn.mkdir(vim.env.HOME .. "/repo1")
+  fn.mkdir(literal .. "/$HOME")
+  write(
+    path,
+    'return {projects={["~/repo[1]"]={toolchains={git="/bin/true"}},["~/repo[1]/$HOME"]={toolchains={git="/bin/false"}}}}'
+  )
+  local projects = config.load().projects
+  eq(2, vim.tbl_count(projects))
+  eq("/bin/true", projects[literal] and projects[literal].toolchains.git)
+  assert(projects[literal .. "/$HOME"], "expanded a literal directory as an environment variable")
+  write(
+    path,
+    [[return { features="all", largefile={max_bytes=0,max_lines=123}, autoformat=true, tools={octo=true,invalid=true}, toolchains={git="/bin/sh",missing="/broken"}, projects={["~/linked"]={toolchains={git="/bin/true"},cpp_lsp={server="xyz"}},["~/b"]={toolchains={git="/broken"}}}}]]
+  )
+  local opts = config.load()
+  eq(nil, opts.projects[a].cpp_lsp)
+  eq(false, opts.features.mini_ai)
+  eq(true, opts.tools.octo)
+  eq(true, opts.autoformat)
+  eq({ max_bytes = 1048576, max_lines = 123 }, opts.largefile)
+  eq(4, #config.diagnostics)
+  local root = require("azalea.core.root")
+  write(a .. "/.git", "gitdir: ../actual")
+  local file = a .. "/nested/test.lua"
+  write(file, "return 0")
+  vim.cmd.edit(file)
+  vim.cmd.lcd(b)
+  eq(a, root.resolve())
+  fn.delete(a .. "/.git")
+  local get = vim.lsp.get_clients
+  vim.lsp.get_clients = function()
+    return {
+      {
+        workspace_folders = {
+          { uri = vim.uri_from_fname(a .. "/nested") },
+          { uri = vim.uri_from_fname(a) },
+          { uri = vim.uri_from_fname(a .. "/nested/t") },
+        },
+      },
+    }
+  end
+  eq(a .. "/nested", root.resolve())
+  vim.lsp.get_clients = get
+  eq(b, root.resolve())
+  local tools = require("azalea.core.toolchains")
+  local before = vim.env.PATH
+  eq("toolchains", tools.resolve("git").source)
+  eq("/bin/sh", tools.resolve("git", {}).path)
+  eq("/bin/true", tools.resolve("git", { root = a }).path)
+  eq("broken", tools.resolve("git", { root = b }).status)
+  eq("broken", tools.resolve("missing").status)
+  eq("host_path", tools.resolve("sh").source)
+  eq("missing", tools.resolve("azalea-tool-missing").status)
+  eq("not_provisioned_in_v0.1", tools.resolve("git").managed_tier)
+  fn.mkdir(b .. "/child")
+  assert(uv.fs_symlink(b .. "/child", a .. "/link"))
+  assert(uv.fs_symlink("/bin/true", b .. "/rg"))
+  assert(uv.fs_symlink("/bin/false", a .. "/rg"))
+  for _, binding in ipairs({ { opts.toolchains, {} }, { opts.projects[a].toolchains, { root = a } } }) do
+    for _, invalid in ipairs({ a .. "/missing/../rg", b .. "/rg\0/missing" }) do
+      binding[1].rg = invalid
+      eq("broken", tools.resolve("rg", binding[2]).status)
+    end
+    binding[1].rg = a .. "/link/../rg"
+    local tool = tools.resolve("rg", binding[2])
+    eq("ok", tool.status)
+    eq(binding[1].rg, tool.path)
+    eq(0, vim.system({ tool.path }):wait().code)
+    binding[1].rg = nil
+  end
+  eq(before, vim.env.PATH)
+  for _, test in ipairs({ { "0.36.0 (build)", true }, { "0.35.99", false }, { "1.0.0", true }, { "?", false } }) do
+    eq(test[2], tools.fzf_supported(test[1]))
+  end
+
+  local lazy = require("azalea.lazy")
+  local notify = vim.notify
+  local errors = {}
+  vim.notify = function(msg)
+    errors[#errors + 1] = msg
+  end
+  local function missing(name)
+    errors = {}
+    eq(false, lazy.setup())
+    eq(false, vim.g.azalea_provisioned)
+    eq(1, #errors)
+    assert(errors[1]:find("sh install.sh --install", 1, true) and errors[1]:find(name, 1, true))
+  end
+  missing("lazy.nvim")
+  local base = fn.stdpath("data") .. "/lazy/"
+  for _, p in ipairs(manifest) do
+    if p.name ~= "flash.nvim" then
+      write(base .. p.name .. "/" .. lazy.entry(p.name), "return {}")
+    end
+  end
+  missing("flash.nvim")
+  fn.mkdir(base .. "flash.nvim/lua", "p")
+  missing("flash.nvim")
+  vim.notify = notify
+end
+
+local api = vim.api
+local function invoke(key)
+  local mapping = fn.maparg("<leader>" .. key, "n", false, true)
+  assert(mapping.callback, "missing <leader>" .. key)()
+end
+
+local function clipboard()
+  local provider = assert(vim.g.clipboard)
+  local send = api.nvim_ui_send
+  local sent = {}
+  api.nvim_ui_send = function(s)
+    table.insert(sent, s)
+  end
+  provider.copy["*"]({ "first" }, "v")
+  for _, kind in ipairs({ "v", "V", "\22" .. "2" }) do
+    local lines = { "test", "" }
+    provider.copy["+"](lines, kind)
+    lines[1] = "modified"
+    local pasted = provider.paste["+"]()
+    eq({ { "test", "" }, kind }, pasted)
+    pasted[1][1] = "modified again"
+    eq({ { "test", "" }, kind }, provider.paste["+"]())
+  end
+  eq({ { "first" }, "v" }, provider.paste["*"]())
+  eq(4, #sent)
+  for _, s in ipairs(sent) do
+    assert(s:find("]52;", 1, true) and not s:find("?", 1, true))
+  end
+  api.nvim_ui_send = send
+  local osc = require("vim.ui.clipboard.osc52")
+  local query, calls = osc.paste, 0
+  osc.paste = function()
+    return function()
+      calls = calls + 1
+      return { { "reply" }, "v" }
+    end
+  end
+  local config = require("azalea.config").options
+  config.features.osc52_bidirectional = true
+  require("azalea.core.ssh").setup()
+  vim.g.clipboard.paste["+"]()
+  eq(1, calls)
+  config.features.osc52_bidirectional = false
+  osc.paste = query
+  require("azalea.core.ssh").setup()
+end
+
+local function refusal(action, token)
+  local original, messages = vim.notify, {}
+  vim.notify = function(message, level)
+    assert(level >= vim.log.levels.WARN)
+    table.insert(messages, message)
+  end
+  local ok, error_message = pcall(action)
+  vim.notify = original
+  assert(ok, error_message)
+  assert(#messages == 1 and messages[1]:find(token, 1, true), vim.inspect(messages))
+end
+
+local function reading()
+  local home = vim.env.HOME
+  local limits = require("azalea.config").options.largefile
+  local function open(lines, bytes, expected)
+    local path = home .. "/" .. lines .. "-" .. bytes .. ".lua"
+    local rows = vim.fn["repeat"]({ "--" }, lines)
+    rows[1] = "--" .. string.rep("a", bytes - 3 * lines)
+    eq(0, fn.writefile(rows, path))
+    eq(bytes, uv.fs_stat(path).size)
+    vim.cmd.edit(path)
+    eq(expected, not not vim.b.azalea_largefile)
+    assert(vim.bo.modifiable and not vim.bo.readonly and vim.wo.foldenable)
+    eq("lua", vim.bo.filetype)
+    assert(vim.bo.syntax ~= "" or vim.treesitter.highlighter.active[api.nvim_get_current_buf()])
+    if expected then
+      eq(false, vim.wo.cursorline)
+      local hits, highlight = 0, vim.hl.on_yank
+      vim.hl.on_yank = function()
+        hits = hits + 1
+      end
+      vim.cmd("normal! yy")
+      vim.hl.on_yank = highlight
+      eq(0, hits)
+    end
+    return path
+  end
+  vim.o.cursorline = true
+  local small = open(1, 1048575, false)
+  open(1, 1048576, true)
+  open(24999, 74997, false)
+  local large = open(25000, 75000, true)
+  limits.max_bytes, limits.max_lines = 20, 5
+  open(4, 19, false)
+  open(5, 15, true)
+  open(1, 20, true)
+  local bracket = home .. "/pairs.lua"
+  write(bracket, "local x = (123456789)")
+  vim.cmd.edit(bracket)
+  api.nvim_win_set_cursor(0, { 1, 10 })
+  api.nvim_exec_autocmds("CursorMoved", {})
+  assert(vim.b.azalea_largefile and not vim.tbl_contains(
+    vim.tbl_map(function(m)
+      return m.group
+    end, fn.getmatches()),
+    "MatchParen"
+  ))
+  vim.cmd("normal! %")
+  eq(21, fn.col("."))
+  limits.max_bytes, limits.max_lines = 1048576, 25000
+  vim.cmd.edit(large)
+  api.nvim_buf_set_lines(0, 0, 1, false, { "-- unsaved" })
+  refusal(function()
+    vim.cmd.AzaleaPlainRead()
+  end, "AzaleaPlainRead!")
+  assert(vim.bo.modified and vim.bo.modifiable)
+  eq("-- unsaved", fn.getline(1))
+  vim.cmd("AzaleaPlainRead!")
+  assert(vim.b.azalea_plain_read and vim.bo.readonly and not vim.bo.modifiable and not vim.wo.foldenable)
+  assert(vim.bo.syntax == "" or vim.bo.syntax == "OFF")
+  assert(not vim.treesitter.highlighter.active[api.nvim_get_current_buf()])
+  local first = api.nvim_get_current_win()
+  vim.cmd.split()
+  vim.cmd.edit(small)
+  assert(vim.wo.foldenable and vim.bo.modifiable)
+  eq(false, vim.wo[first].foldenable)
+  vim.cmd.close()
+  vim.cmd.edit()
+  assert(not vim.b.azalea_plain_read and vim.bo.modifiable and not vim.bo.readonly and vim.wo.foldenable)
+  eq("lua", vim.bo.filetype)
+  assert(vim.bo.syntax ~= "" or vim.treesitter.highlighter.active[api.nvim_get_current_buf()])
+  vim.cmd.AzaleaPlainRead(small)
+  assert(vim.bo.readonly and not vim.bo.modifiable)
+  vim.cmd.split()
+  vim.cmd.edit()
+  for _, win in ipairs(fn.win_findbuf(api.nvim_get_current_buf())) do
+    assert(vim.wo[win].foldenable, "plain window options leaked")
+  end
+  vim.cmd.close()
+  vim.cmd.AzaleaPlainRead()
+  vim.cmd.edit(large)
+  vim.cmd.edit(small)
+  assert(vim.bo.modifiable and not vim.bo.readonly and vim.wo.foldenable)
+end
+
+local function actions()
+  vim.cmd.enew()
+  local win = api.nvim_get_current_win()
+  local wins = #api.nvim_list_wins()
+  vim.bo.readonly = true
+  local before = fn.undotree().seq_cur
+  refusal(function()
+    invoke("uu")
+  end, "writable")
+  eq(wins, #api.nvim_list_wins())
+  eq(false, vim.bo.modified)
+  eq(before, fn.undotree().seq_cur)
+  vim.bo.readonly = false
+  vim.bo.modifiable = false
+  refusal(function()
+    invoke("uu")
+  end, "writable")
+  eq(wins, #api.nvim_list_wins())
+  vim.bo.modifiable = true
+  invoke("uu")
+  assert(#api.nvim_list_wins() > wins)
+  -- Let the native Undotree finish its scheduled first render before closing it.
+  local rendered = false
+  vim.schedule(function()
+    rendered = true
+  end)
+  assert(vim.wait(500, function()
+    return rendered
+  end))
+  api.nvim_set_current_win(win)
+  vim.cmd("only!")
+  invoke("tt")
+  eq("terminal", vim.bo.buftype)
+  local term = api.nvim_get_current_buf()
+  vim.cmd.tabnew()
+  invoke("tt")
+  eq(term, api.nvim_get_current_buf())
+  invoke("tt")
+  assert(api.nvim_get_current_buf() ~= term)
+  vim.cmd.tabclose()
+  invoke("tt")
+  eq(wins, #api.nvim_list_wins())
+  assert(api.nvim_buf_is_valid(term))
+  api.nvim_buf_delete(term, { force = true })
+  invoke("tt")
+  assert(api.nvim_get_current_buf() ~= term)
+  invoke("tt")
+  vim.cmd.edit(vim.env.HOME .. "/session.lua")
+  local devon = require("devon")
+  local close = devon.close_all
+  local file = fn.stdpath("state") .. "/azalea/sessions/" .. fn.sha256(require("azalea.core.root").resolve()) .. ".vim"
+  eq(0, fn.filereadable(file))
+  devon.close_all = function()
+    error("cleanup blocked")
+  end
+  refusal(function()
+    invoke("ss")
+  end, "cleanup")
+  eq(0, fn.filereadable(file))
+  devon.close_all = close
+  invoke("ss")
+  eq(1, fn.filereadable(file))
+  vim.cmd.enew()
+  invoke("sl")
+  assert(fn.expand("%:p"):match("/session.lua$"))
+end
+
+local function navigation()
+  local fzf = require("fzf-lua")
+  local original = {}
+  local used, options
+  for _, name in ipairs({ "files", "live_grep", "buffers", "blines", "treesitter", "lsp_document_symbols" }) do
+    original[name] = fzf[name]
+    fzf[name] = function(opts)
+      used, options = name, opts
+    end
+  end
+  local config = require("azalea.config").options
+  local get_parser, get_query, get_clients = vim.treesitter.get_parser, vim.treesitter.query.get, vim.lsp.get_clients
+  local function picker(key, name, dir, binaries)
+    used = nil
+    invoke(key)
+    eq(name, used)
+    eq(dir, options.cwd)
+    eq(binaries.fzf, options.fzf_bin)
+    if key == "ff" or key == "fg" then
+      assert(options.cmd:find(key == "ff" and binaries.fd or binaries.rg, 1, true), options.cmd)
+    end
+  end
+  local before = vim.env.PATH
+  vim.cmd("only!")
+  for i, ft in ipairs({ "lua", "txt" }) do
+    local dir = vim.env.HOME .. "/project " .. i
+    fn.mkdir(dir .. "/.git", "p")
+    local tools = {}
+    for _, name in ipairs({ "fzf", "rg", "fd" }) do
+      tools[name] = dir .. "/" .. name
+      assert(uv.fs_symlink(fn.exepath(name), tools[name]))
+    end
+    config.projects[dir] = { toolchains = tools }
+    local file = dir .. "/src/a." .. ft
+    write(file, "x = 1")
+    local cwd = fn.getcwd()
+    vim.cmd.enew()
+    vim.cmd.lcd(fn.fnameescape(dir .. "/src"))
+    picker("ff", "files", dir, tools)
+    vim.cmd.lcd(fn.fnameescape(cwd))
+    eq(cwd, require("azalea.core.root").resolve())
+    local opened = false
+    require("oil").open(dir .. "/src", {}, function()
+      opened = true
+    end)
+    assert(vim.wait(2000, function()
+      return opened
+    end))
+    eq("oil", vim.bo.filetype)
+    eq(cwd, fn.getcwd())
+    picker("fg", "live_grep", dir, tools)
+    vim.cmd.edit(fn.fnameescape(file))
+    picker("ff", "files", dir, tools)
+    picker("fg", "live_grep", dir, tools)
+    assert(vim.endswith(options.cmd, " -e"), "leading dash must be a pattern")
+    picker("fb", "buffers", dir, tools)
+    picker("fs", "blines", dir, tools)
+    eq("Symbols (buffer fallback)> ", options.prompt)
+    vim.treesitter.get_parser = function()
+      return {
+        lang = function()
+          return "lua"
+        end,
+      }
+    end
+    vim.treesitter.query.get = function()
+      error("invalid locals query")
+    end
+    picker("fs", "blines", dir, tools)
+    vim.treesitter.query.get = function()
+      return {}
+    end
+    picker("fs", "treesitter", dir, tools)
+    vim.lsp.get_clients = function(opts)
+      return opts.method == "textDocument/documentSymbol" and { {} } or {}
+    end
+    picker("fs", "lsp_document_symbols", dir, tools)
+    vim.treesitter.get_parser, vim.treesitter.query.get, vim.lsp.get_clients = get_parser, get_query, get_clients
+    tools.fzf = dir .. "/broken"
+    used = nil
+    refusal(function()
+      invoke("fb")
+    end, tools.fzf)
+    eq(nil, used)
+  end
+  eq(before, vim.env.PATH)
+  for name, f in pairs(original) do
+    fzf[name] = f
+  end
+  assert(fn.maparg("-", "n", false, true).desc)
+  eq(2, fn.exists(":GrugFar"))
+  assert(fn.maparg("<leader>j", "n", false, true).desc)
+  eq("", fn.maparg("<leader>j", "x"))
+  vim.cmd.enew()
+  api.nvim_buf_set_lines(0, 0, -1, false, { "origin", "visible xyz" })
+  api.nvim_win_set_cursor(0, { 1, 0 })
+  api.nvim_feedkeys(vim.g.mapleader .. "jxy\r", "mx", false)
+  assert(package.loaded.flash)
+  eq({ 2, 8 }, api.nvim_win_get_cursor(0))
+  assert(fn.maparg("<leader>?", "n", false, true).desc)
+  local shown = false
+  -- Headless feedkeys would end the blocking read before the scheduled
+  -- popup paints. Queue Escape only once the real WhichKey list is visible.
+  local getchar = fn.getcharstr
+  fn.getcharstr = function(...)
+    if select("#", ...) == 0 then
+      shown = vim.wait(2000, function()
+        for _, win in ipairs(api.nvim_list_wins()) do
+          local buf = api.nvim_win_get_buf(win)
+          if vim.bo[buf].filetype == "wk" and api.nvim_buf_line_count(buf) > 1 then
+            return true
+          end
+        end
+      end)
+      api.nvim_feedkeys("\027", "n", false)
+    end
+    return getchar(...)
+  end
+  api.nvim_feedkeys(vim.g.mapleader .. "?", "mx", false)
+  fn.getcharstr = getchar
+  assert(shown, "WhichKey did not display the mapping list")
+  eq({}, require("which-key.config").options.triggers)
+  for _, key in ipairs({ "s", "S", "/", "f", "F", "t", "T", ";", "," }) do
+    eq("", fn.maparg(key, "n"))
+  end
+  for key in ("adrfFhn"):gmatch(".") do
+    assert(fn.maparg("gs" .. key, "n", false, true).desc, key)
+  end
+  api.nvim_buf_set_lines(0, 0, -1, false, { "keep this" })
+  vim.api.nvim_feedkeys("0gsaiw)", "mx", false)
+  eq("(keep) this", fn.getline(1))
+  vim.api.nvim_feedkeys("0gsd)", "mx", false)
+  eq("keep this", fn.getline(1))
+  local buf = api.nvim_get_current_buf()
+  vim.cmd.split()
+  local count = #api.nvim_list_wins()
+  local confirm, prompts = fn.confirm, 0
+  fn.confirm = function(_, buttons, default)
+    eq("&No\n&Yes", buttons)
+    eq(1, default)
+    prompts = prompts + 1
+    return 1
+  end
+  invoke("bd")
+  fn.confirm = confirm
+  eq(1, prompts)
+  assert(api.nvim_buf_is_valid(buf) and vim.bo[buf].modified)
+  eq(count, #api.nvim_list_wins())
+  vim.bo.modified = false
+  invoke("bd")
+  eq(count, #api.nvim_list_wins())
+  assert(not vim.bo[buf].buflisted)
+  vim.cmd("only!")
+end
+
+local function check_profile(case)
+  local config = require("azalea.config")
+  local opts = config.options
+  eq(_G.start_path, vim.env.PATH)
+  if case == "unprovisioned" then
+    eq(false, vim.g.azalea_provisioned)
+    assert(not package.loaded.lazy and not package.loaded.catppuccin)
+    eq(1, #_G.notices)
+    assert(_G.notices[1]:find("sh install.sh --install", 1, true))
+    return
+  end
+  assert(vim.g.azalea_provisioned)
+  local plugins = require("lazy.core.config").plugins
+  local provider = plugins.catppuccin
+  local rgb = _G.requested_rgb
+  eq(rgb, vim.o.termguicolors)
+  if case == "habamax" or case == "unknown" then
+    assert(not provider and not package.loaded.catppuccin)
+    eq(case == "habamax" and "habamax" or "default", vim.g.colors_name)
+  else
+    assert(provider and provider.lazy)
+    eq(rgb, provider._.loaded ~= nil)
+    local scheme = case == "latte" and "catppuccin-latte" or "catppuccin-mocha"
+    eq(rgb and scheme or "default", vim.g.colors_name)
+    local function check_links()
+      for name, target in pairs(require("azalea.ui").theme.highlights) do
+        eq(target, vim.api.nvim_get_hl(0, { name = name, link = true }).link)
+      end
+    end
+    check_links()
+    local changes = 0
+    api.nvim_create_autocmd("ColorScheme", {
+      callback = function()
+        changes = changes + 1
+      end,
+    })
+    for i, enabled in ipairs({ rgb, not rgb, not rgb, rgb, rgb }) do
+      vim.o.termguicolors = enabled
+      eq(math.floor(i / 2), changes)
+      eq(enabled and scheme or "default", vim.g.colors_name)
+      check_links()
+    end
+  end
+  if case == "syntax" or case == "nested" then
+    eq("error", config.state)
+    eq("error", config.diagnostics[1].level)
+    eq(1, #_G.notices)
+    assert(_G.notices[1]:find(config.diagnostics[1].message, 1, true))
+    if case == "nested" then
+      assert(_G.notices[1]:find("unknown.nested", 1, true))
+    end
+  elseif case == "mixed" then
+    eq(3, #config.diagnostics)
+    for _, d in ipairs(config.diagnostics) do
+      eq("warn", d.level)
+    end
+    eq(1048576, opts.largefile.max_bytes)
+    eq(500, opts.largefile.max_lines)
+    eq(false, opts.features.mini_ai)
+    eq("glyph", MiniIcons.config.style)
+    local root = assert(uv.fs_realpath(vim.env.HOME))
+    eq(nil, opts.projects[root].cpp_lsp)
+    local resolve = require("azalea.core.toolchains").resolve
+    eq("/bin/sh", resolve("git").path)
+    eq("/bin/true", resolve("git", { root = root }).path)
+    eq(_G.start_path, vim.env.PATH)
+    return
+  elseif case == "future" then
+    assert(opts.autoformat and opts.tools.octo and opts.features.mini_ai)
+    assert(not MiniAi and not MiniPairs and not MiniTabline and not MiniNotify)
+    assert(not plugins["octo.nvim"] and not plugins["mason.nvim"] and not plugins["leetcode.nvim"])
+    eq("", fn.maparg("<leader>cf", "n"))
+    for _, hook in ipairs(vim.api.nvim_get_autocmds({ event = "BufWritePre" })) do
+      assert(not (hook.group_name or ""):match("^Azalea"), vim.inspect(hook))
+    end
+    return
+  else
+    eq({}, config.diagnostics)
+    if case == "absent" then
+      eq("absent", config.state)
+    end
+  end
+  eq("ascii", MiniIcons.config.style)
+  eq(false, opts.autoformat)
+  eq(17, vim.tbl_count(opts.features))
+  eq(3, vim.tbl_count(opts.tools))
+  for _, switches in ipairs({ opts.features, opts.tools }) do
+    for _, v in pairs(switches) do
+      eq(false, v)
+    end
+  end
+end
+
+local function profiles()
+  local launch = dofile(vim.env.AZALEA_ROOT .. "/tests/child.lua")
+  local function run(name, profile, rgb)
+    local err = launch("core", name, {
+      profile = profile,
+      rgb = rgb,
+      unprovisioned = name == "unprovisioned",
+      before = "_G.requested_rgb="
+        .. tostring(rgb)
+        .. "; _G.start_path=vim.env.PATH; _G.notices={}; vim.notify=function(msg) table.insert(notices,msg) end",
+    })
+    eq("", err)
+  end
+  for _, rgb in ipairs({ false, true }) do
+    run("absent", nil, rgb)
+    run("latte", 'return {colorscheme="catppuccin-latte"}', rgb)
+    run("habamax", 'return {colorscheme="habamax"}', rgb)
+  end
+  run("unknown", 'return {colorscheme="azalea-missing"}', true)
+  run("syntax", "return {", true)
+  run("nested", "return require('unknown.nested')", true)
+  run(
+    "mixed",
+    [[return {features="bad",largefile={max_lines=500,max_bytes=-1},icon_style="glyph",toolchains={git="/bin/sh"},projects={["~"]={cpp_lsp={server="clangd"},toolchains={git="/bin/true"}}}}]],
+    true
+  )
+  run(
+    "future",
+    [[return {autoformat=true,features={mini_ai=true,mini_pairs=true,mini_tabline=true,mini_notify=true,mason=true},tools={octo=true,leetcode=true,lazygit=true}}]],
+    true
+  )
+  run("unprovisioned", nil, true)
+end
+
+if vim.env.AZALEA_SCENARIO then
+  return check_profile(vim.env.AZALEA_SCENARIO)
+end
+
+if vim.env.AZALEA_TEST_SUITE == "unit" then
+  unit()
+else
+  assert(vim.g.azalea_provisioned)
+  if fn.argc() > 0 then
+    eq("oil", vim.bo.filetype)
+    assert(api.nvim_buf_get_name(0):match("^oil://"))
+    vim.cmd.enew()
+  end
+  eq("", vim.o.mouse)
+  eq("", vim.o.clipboard)
+  eq("", vim.o.winborder)
+  eq("buffers,curdir,folds,help,tabpages,winsize,winpos", vim.o.sessionoptions)
+  eq(require("azalea.core.root").resolve(), vim.trim(fn.execute("AzaleaRoot")))
+  assert(vim.o.undofile and vim.o.diffopt:find("inline:char", 1, true))
+  clipboard()
+  reading()
+  dofile(vim.env.AZALEA_ROOT .. "/tests/reading_focus_spec.lua")
+  actions()
+  dofile(vim.env.AZALEA_ROOT .. "/tests/health_spec.lua")
+  navigation()
+  dofile(vim.env.AZALEA_ROOT .. "/tests/replace_spec.lua")
+  profiles()
+end
