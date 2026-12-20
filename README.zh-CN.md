@@ -3,35 +3,43 @@
 </p>
 <h1 align="center">Azalea.nvim</h1>
 <p align="center">
-  <strong>原生优先的 Neovim 配置，以及以 Neovim 为前端的工具目录。</strong>
+  <strong>原生优先的 Neovim 配置，适合通过 SSH 进行纯键盘编辑。</strong>
 </p>
 <p align="center">
   <a href="README.md">English</a> · <strong>简体中文</strong><br>
   <a href="docs/PRD.zh-CN.md">产品需求</a> · <a href="docs/ROADMAP.zh-CN.md">路线图</a> · <a href="CONTRIBUTING.zh-CN.md">贡献指南</a> · <a href="LICENSE">MIT 许可证</a>
 </p>
 
-`poryatlas/azalea.nvim` 得名于城都地区的桧皮镇（Azalea Town），图标为呆呆兽之井。当前处于 `v0.1` 实现前的规格与路线图阶段。
+`poryatlas/azalea.nvim` 得名于城都地区的桧皮镇（Azalea Town），图标为呆呆兽之井。当前检出版本包含面向 Linux x86-64 的 **`v0.1` 实现，尚未发布**。
 
 <a name="readme-design"></a>
 
 ## 项目设计
 
-1. **原生优先的配置。** 基于 Neovim 0.12+ 和独立的 `folke/lazy.nvim` 从零构建，不继承第三方发行套件。多语言编辑以 C/C++ 为先。默认采用 `mouse = ""`、SSH 下仅复制的 OSC 52、`autoformat = false` 和流畅的大文件阅读模式。双向剪贴板须显式启用。显式绑定可执行文件，保持全局 `PATH`。
-2. **外部 Neovim 前端工具。** 通过纯数据、按需启用的 `tools.*` 目录支持独立插件、原生终端 TUI 和单体仓库 `subdir` 客户端。`install.sh --tools <id>` 在插件管理器的数据目录之外管理工具后端和外部检出目录。凭据和领域逻辑由工具负责。`:checkhealth azalea` 进行带超时的被动健康探测，启动 0 个守护进程。
+1. **`v0.1` 编辑器。** 基于 Neovim 0.12+ 和独立的 `folke/lazy.nvim`，不继承第三方发行套件。默认采用 `mouse = ""`、SSH 下仅复制的 OSC 52 和 `autoformat = false`，支持大文件阅读。工具绑定保留全局 `PATH`，`:checkhealth azalea` 在限定时间内检查依赖，不启动守护进程。
+2. **后续版本。** `v0.2` 计划引入 C/C++ 智能编辑和 Git 工作流。`v0.3` 计划通过可选的 `tools.*` 目录和 `install.sh --tools <id>` 管理外部工具。凭据和领域逻辑由工具负责。
 
 <a name="readme-installation"></a>
 
-## 计划中的安装方式
+## 安装与恢复
+
+将仓库放在目标配置和插件目录之外，在仓库根目录运行以下命令。请准备 Neovim `>= 0.12.0`、Git `>= 2.17`、`flock`、GNU coreutils、`find`、`awk`、`rg`、`fd` 和 `fzf >= 0.36.0`。示例使用独立的应用名 `azalea`，避免替换默认的 `nvim` 配置。安装时默认从 GitHub 获取插件，离线安装可指定[本地镜像](CONTRIBUTING.zh-CN.md#contributing-verification)。
+
+```sh
+export NVIM_APPNAME=azalea
+sh install.sh --check && sh install.sh --install && nvim .
+```
+
+在 Neovim 中运行 `:checkhealth azalea`。按 `<Space>?` 查看键位，按 `<Space>ff` 查找文件，按 `<Space>fg` 搜索文本。在其他终端中使用 `NVIM_APPNAME=azalea nvim .` 启动。
 
 | 调用 | 行为 |
 | --- | --- |
-| `sh install.sh --check` | 探测可执行文件兼容性并检查所需绑定。 |
-| `sh install.sh --install` | 暂存并验证配置副本，以带时间戳的 ID 备份受影响的 XDG 配置、数据、状态和缓存目录，再进行安装。 |
-| `sh install.sh --install --symlink` | 采用相同的备份与验证流程，将配置符号链接到所选检出目录。 |
-| `sh install.sh --restore <id>` | 从指定备份恢复受影响的 XDG 目录。 |
-| `sh install.sh --tools <id>` | 显式安装一个目录工具。 |
+| `sh install.sh --check` | 探测可执行文件和所需绑定，不改动现有安装。 |
+| `sh install.sh --install` | 默认安装副本。重装时保留已安装副本的 `lua/azalea/local.lua`，排除源码目录中的私有配置。 |
+| `sh install.sh --install --symlink` | 将配置链接到当前检出目录并使用其中的本地配置。可先运行 `sh install.sh --check --symlink`。 |
+| `sh install.sh --restore <id>` | 使用安装结束时打印的恢复命令，在相同的备份根目录下按 ID 恢复配置和插件。 |
 
-`lazy-lock.json` 记录随附的插件版本。全新安装按锁文件将选定仓库检出到固定提交（不依赖 Git >= 2.19 的部分克隆），或在已检出的目录中针对一次性锁文件副本执行 `:Lazy restore`，使随附锁文件保持只读。按原始 `lazy-lock.json` 验证每个选定仓库的实际 `HEAD` SHA 及可加载性；未启用的 Tier-2 和 Tier-3 条目允许保持缺失。安装或更新期间严禁执行 `nvim --headless "+Lazy! sync" +qa`。设置 `install.missing = false` 和 `checker.enabled = false`，使日常启动的网络 I/O 为零。见[安装脚本约定](docs/PRD.zh-CN.md#installer-contract)。
+安装脚本按只读的 `lazy-lock.json` 在暂存区验证 9 个仓库的 `HEAD` SHA 和可加载性，再将受影响的 XDG 配置和插件目录备份到仓库之外，默认位于 `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`。安装和恢复均保留现有状态与缓存。日常启动不联网（`install.missing = false`、`checker.enabled = false`）。安装或更新期间严禁执行 `nvim --headless "+Lazy! sync" +qa`。见[安装脚本约定](docs/PRD.zh-CN.md#installer-contract)。
 
 <a name="readme-platforms"></a>
 
@@ -45,7 +53,7 @@ API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。参考�
 
 ## 工具控制界面的 Base UI
 
-`poryatlas/devon.nvim` 提供原生布局、树、多语言表格、流式日志、实时筛选和默认选中取消的确认框。Azalea 通过精简的 `lua/azalea/ui/` 桥接层配置 Devon 一次，注册 Core 的 `mini.input` 与 `fzf-lua` 全局交互，并在 `mini.statusline` 中显示 Devon 的单行进度。独立客户端直接使用 `require("devon")`，在 Azalea 中运行时自动沿用宿主样式和进度集成。见 [Base UI 约定](docs/PRD.zh-CN.md#base-ui)与[工具包设计](docs/UI_TOOLKIT_DESIGN.md)。
+[`poryatlas/devon.nvim` `v0.1.0`](https://github.com/poryatlas/devon.nvim/releases/tag/v0.1.0) 提供原生布局、树、多语言表格、流式日志、实时筛选和默认选中取消的确认框。Azalea 通过精简的 `lua/azalea/ui/` 桥接层配置 Devon 一次，注册 Core 的 `mini.input` 与 `fzf-lua` 全局交互，并在 `mini.statusline` 中显示 Devon 的单行进度。独立客户端直接使用 `require("devon")`，在 Azalea 中运行时自动沿用宿主样式和进度集成。见 [Base UI 约定](docs/PRD.zh-CN.md#base-ui)与[工具包设计](docs/UI_TOOLKIT_DESIGN.md)。
 
 <a name="readme-plugins"></a>
 
@@ -53,11 +61,11 @@ API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。参考�
 
 | 层级 | 独立 Git 仓库数 | 默认状态 |
 | --- | --- | --- |
-| [Core](docs/PRD.zh-CN.md#tier-1) | 16 | 启用。 |
+| [Core](docs/PRD.zh-CN.md#tier-1) | 16 | `v0.1` 包含 9 个，`v0.2` 计划新增 7 个。 |
 | [正式支持的可选模块](docs/PRD.zh-CN.md#tier-2) | 12 | 关闭。另有 4 个同仓 `mini.nvim` 模块可按需启用。 |
 | [外部工具目录](docs/PRD.zh-CN.md#tier-3) | 4 | 关闭。原生终端 TUI 和单体仓库打包方式新增 0 个仓库。 |
 
-合计 **32 个独立 Git 插件仓库**。Neovim 内置功能、同仓模块、Tree-sitter 解析器产物和外部 CLI 单独记录。在 Git 忽略的 `lua/azalea/local.lua` 中设置 `colorscheme`、`icon_style`、`autoformat`、`features.*`、`tools.*`、`toolchains` 和 `projects`。见[本地配置结构](docs/PRD.zh-CN.md#local-configuration)。
+路线图共包含 **32 个独立 Git 插件仓库**。`v0.1` 中 Tier-2 和 Tier-3 配置尚不生效。Neovim 内置功能、同仓模块、Tree-sitter 解析器产物和外部 CLI 单独记录。在 Git 忽略的 `lua/azalea/local.lua` 中设置 `colorscheme`、`icon_style`、`autoformat`、`largefile`、`features.*`、`tools.*`、`toolchains` 和 `projects`。见[本地配置结构](docs/PRD.zh-CN.md#local-configuration)。
 
 <a name="readme-roadmap"></a>
 

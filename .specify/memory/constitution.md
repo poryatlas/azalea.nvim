@@ -1,16 +1,3 @@
-<!--
-Sync Impact Report
-- Version change: 1.1.0 -> 1.2.0 (MINOR: adopt the standalone Devon Base UI and expand the Tier-3 dependency boundary)
-- Modified principles:
-  - III. Curated 3-Tier Matrix & Single Ownership (32 Git repositories and both nui.nvim and plenary.nvim isolated to Tier 3)
-  - IV. Portable Base UI & Multilingual Correctness (standalone Devon, one host setup call, capability checks, and explicit float borders)
-- Added sections: None
-- Removed sections: None
-- Synchronized artifacts: AGENTS.md, bilingual README/PRD/ROADMAP/CONTRIBUTING, docs/UI_TOOLKIT_DESIGN.md, and the v0.1 foundation specification, plan, contracts, research, data model, quickstart, and tasks.
-- Deferred prerequisite: Publish devon.nvim v0.1.0 and record its peeled commit SHA in research D1 and lazy-lock.json before Slice 2 lock provisioning.
-- Note: Remove this temporary Sync Impact Report comment before committing `.specify/memory/constitution.md`.
--->
-
 # Azalea.nvim Constitution
 
 ## Core Principles
@@ -58,7 +45,7 @@ Every behavioral change MUST be verified deterministically and reported separate
 - **API Floor & Binary Compatibility**: Target **Neovim >= 0.12.0** (reference **0.12.6**). Code executed across both endpoints MUST use API spellings valid on `0.12.0` (e.g., `buffer` rather than `0.12.6`-only `buf` in `nvim_create_autocmd`, unless explicitly feature-detected). Probe Neovim executables first before recommending source builds on older-glibc Linux servers (e.g., glibc 2.32).
 - **Colorscheme & Terminal Gating**: Keep `catppuccin/nvim` enabled when `colorscheme` is unset or selects any `catppuccin*` flavor, disable it automatically only for non-Catppuccin overrides, and apply RGB themes only after confirmed `termguicolors` (`VimEnter` or `OptionSet termguicolors`, explicitly loading the theme spec before `:colorscheme`), falling back cleanly to native `default`.
 - **Single-Source Plugin Metadata**: Maintain repository identity (`name`, `repo`) in one pure-data manifest outside `lua/azalea/plugins/` so `lazy.nvim`'s directory importer and `install.sh` never drift or misparse metadata as a plugin spec.
-- **Toolchains & Large Files**: Resolve executables in strict order—trusted `projects` override, declared `toolchains` host binding, verified managed artifact—without mutating global `PATH`. Apply the tunable large-file reading tier at **1 MiB** (`BufReadPre`) or **25,000 lines** (`BufReadPost`) while retaining filetype/highlighting/folds and providing an explicit plain-read command.
+- **Toolchains & Large Files**: Resolve executables in strict order—trusted `projects` override, declared `toolchains` host binding, verified managed artifact, then read-only host `PATH` discovery when higher tiers are unset or unprovisioned (halting immediately on any broken explicit binding)—without mutating global `PATH`. Apply the tunable large-file reading tier at **1 MiB** (`BufReadPre`) or **25,000 lines** (`BufReadPost`) while retaining filetype/highlighting/folds and providing an explicit plain-read command.
 - **Forbidden Paths & Security**: Keep `local.lua`, `azalea.local.*`, `*.local`, `*.local/`, `*.local.*`, `*.local.*/`, `.nvimlog`, `*.log`, `nvim-pack-lock.json`, `.acceptance/`, `azalea-backups/`, `.backups/`, `state/`, `cache/`, `*.shada`, `*.shada.tmp.*`, `Session.vim`, `*.sw[a-p]`, `*~`, `.env`, keys, and tokens out of Git. Keep shipped `lazy-lock.json` in Git. Report vulnerabilities per [SECURITY.md](../../SECURITY.md).
 
 ## Development Workflow & Quality Gates
