@@ -1,0 +1,11 @@
+{
+  "catppuccin": {"branch": "main", "commit": "605b4603797de970e9f3a4238c199c850da03186"},
+  "devon.nvim": {"branch": "main", "commit": "edddb3b8d8ca78729a8a92ef063f3004d76e8c21"},
+  "flash.nvim": {"branch": "main", "commit": "ec0bf2842189f65f60fd40bf3557cac1029cc932"},
+  "fzf-lua": {"branch": "main", "commit": "a3b5e6bebcc604d0286fffa1c4eb05b066a2a198"},
+  "grug-far.nvim": {"branch": "main", "commit": "91b7e58b6ffc6ddad5acb7a7c1df21257724449e"},
+  "lazy.nvim": {"branch": "main", "commit": "85c7ff3711b730b4030d03144f6db6375044ae82"},
+  "mini.nvim": {"branch": "main", "commit": "1345d191bb3da9c7b0e977f4387c5761f9bff68d"},
+  "oil.nvim": {"branch": "master", "commit": "17c0a8faaf48298a0c0cfb0d757c0eaee4ff7a32"},
+  "which-key.nvim": {"branch": "main", "commit": "fcbf4eea17cb299c02557d576f0d568878e354a4"}
+}
