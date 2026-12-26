@@ -22,6 +22,8 @@
   - Opens the target file (or reloads current file) as searchable, copyable, unfolded text (`foldenable = false`), with syntax/highlighting and background decorations disabled and `readonly = true` (`modifiable = false`).
   - Records `vim.b[buf].azalea_plain_read = true` and snapshots affected window-local options (such as `foldenable`) per window so switching a window to another buffer or opening a second window never leaks `nofoldenable` onto normal buffers.
   - **Ordinary `:edit` restoration**: Reopening a writable file with ordinary `:edit` (without `:AzaleaPlainRead`) clears `vim.b[buf].azalea_plain_read` and explicitly restores **both buffer and window options** — `modifiable = true`, `readonly = false` (per filesystem writability), buffer filetype/syntax re-detection, and window-local `foldenable` across every window showing the buffer.
+- **Yank highlights**. Skip `TextYankPost` highlighting in both reading modes. Prefer `vim.hl.hl_op()` when available and fall back to `vim.hl.on_yank()`.
+- **Matching brackets**. Suppress decorative `MatchParen` in both reading modes while preserving native `%` motion. Ordinary buffers retain their matching highlights, including after a normal reload below the thresholds. Check both the Neovim 0.12 Vimscript and 0.13 Lua implementations.
 
 ## 3. Built-in Guards, Root, Session & Terminal (`lua/azalea/core/`)
 
@@ -38,7 +40,7 @@
   - `mini.surround`: `gs` prefix (`gsa`, `gsd`, `gsr`, `gsf`, `gsF`, `gsh`, `gsn`).
   - `mini.bufremove`: `<leader>bd` (prompts before discarding modified buffers, preserves window splits).
   - `which-key.nvim`: `triggers = {}`, manual `<leader>?` only.
-  - `flash.nvim`: Normal `<leader>j` only (`modes.char.enabled = false`, `modes.search.enabled = false`; `s`/`S`/`/`/`f`/`F`/`t`/`T`/`;`/`,` remain untouched).
+  - `flash.nvim`: Normal `<leader>j` only (`modes.char.enabled = false`, `modes.search.enabled = false`; `s`/`S`/`/`/`f`/`F`/`t`/`T`/`;`/`,` remain untouched). On Neovim 0.13+, use `searchpos()` to find both ends of matches for this jump because the locked `v2.1.0` searcher reads the removed private symbol `search_match_lines`. Preserve the default search direction and wrapping across visible and off-screen hits. Respect `ignorecase` and `smartcase` and return UTF-8 byte positions through the start of the last matched character. Keep the default Flash matcher on 0.12.
   - `fzf-lua`: `<leader>ff` (files), `<leader>fg` (live grep), `<leader>fb` (buffers), `<leader>fs` (symbols), with cwd and the exact `fzf`, `rg` and `fd` paths selected for the initiating root on each invocation.
   - **Deterministic v0.1 `<leader>fs` symbol picker**:
     1. If current buffer has an attached LSP client supporting `textDocument/documentSymbol`: call `fzf-lua.lsp_document_symbols()`.
@@ -56,6 +58,8 @@
 1. Launch independent read-only probes concurrently with `vim.system(cmd, { text = true }, on_exit)`. Probe the selected `fzf`, `rg`, `fd` and `git` with `--version`. When Git resolves, also run that binary with `-C <dir> rev-parse HEAD` for each present foundation checkout. Never block on `handle:wait()`.
 2. Immediately before each spawn, record the monotonic launch time. Skip and report a probe if at most 150 ms remains before cutoff. Otherwise use absolute deadlines `term_at = min(launch + 1,800 ms, cutoff - 150 ms)` and `kill_at = term_at + 150 ms`. Arm independent per-probe timers with `vim.uv.new_timer()` against those deadlines. Recompute the remaining delay at each arm. Send `SIGTERM` at `term_at` and `SIGKILL` at `kill_at` if the direct child still runs. Deliver overdue signals immediately without adding another grace period. This schedules escalation within 1,950 ms of launch and by the global cutoff, inside the 2,000 ms direct-child budget.
 3. Pump callbacks with a bounded `vim.wait` using only the time remaining to cutoff. On exit, including interruption, kill any still-running direct child before stopping and closing its timers. Stop waiting for descendant-held pipes at cutoff. Mark skipped, timed-out or incomplete results explicitly and warn about incomplete probes. Freeze the report at cutoff or earlier completion. Ignore later callbacks for reporting and never let them mutate a subsequent check. The report budget covers cleanup and rendering, independent of descendant lifetime.
+
+**Report timing.** In tests, start the clock before issuing `:checkhealth azalea`. Wait for the current report to finish within the same 5,000 ms budget, including asynchronous rendering on Neovim 0.13.0. Check the actual results even when the report contains errors. A timeout must fail the test.
 
 - **Reported Checks**:
   1. Neovim version (`>= 0.12.0` required; highlights reference `0.12.6`) and API compatibility.

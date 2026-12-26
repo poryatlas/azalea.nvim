@@ -56,13 +56,9 @@ local a, win_a = project("first", "0.36.0")
 local b, win_b = project("second", "0.35.9")
 local flash = package.loaded.flash
 
+local health_report = dofile(vim.env.AZALEA_ROOT .. "/tests/health_report.lua")
 local function report()
-  local start = now()
-  vim.cmd("silent checkhealth azalea")
-  local elapsed = (now() - start) / 1e6
-  local text = table.concat(api.nvim_buf_get_lines(0, 0, -1, false), "\n")
-  assert(elapsed <= 5000, "health report took " .. elapsed .. "ms")
-  assert(vim.bo.filetype == "checkhealth" and not text:find("Failed to run healthcheck"), text)
+  local text = table.concat(health_report(), "\n")
   assert(original_path == vim.env.PATH and flash == package.loaded.flash, "health changed runtime state")
   return text
 end

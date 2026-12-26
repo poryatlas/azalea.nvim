@@ -1,6 +1,8 @@
 # `devon.nvim` — Azalea 的原生 UI 需求与接入契约
 
-Azalea v0.1 采用 [Devon v0.1.0](https://github.com/poryatlas/devon.nvim/releases/tag/v0.1.0)，对应提交 [`edddb3b8d8ca78729a8a92ef063f3004d76e8c21`](https://github.com/poryatlas/devon.nvim/commit/edddb3b8d8ca78729a8a92ef063f3004d76e8c21)。本文记录下游需求和可用接口。第 3 节的场景 B–D 包含远期需求，第 5 节描述当前发布版。宿主接入和验收见 [Base UI 契约](../specs/001-v01-foundation/contracts/base-ui-api.md)。
+Azalea v0.1 尚未发布。[锁文件](../lazy-lock.json)已锁定 [Devon 正式版 `v0.2.1`](https://github.com/poryatlas/devon.nvim/releases/tag/v0.2.1) 的解引用提交 `4cf867648d1e94c5e165c9962f5eead3babe3e5f`。该版本包含[终端输入模式修复](https://github.com/poryatlas/devon.nvim/pull/9)。参见[依赖核验与验收记录](V0.1_RELEASE.zh-CN.md#devon)。
+
+第 3 节的场景 B–D 包含远期需求，第 5 节描述当前宿主使用的接口。宿主接入和验收见 [Base UI 契约](../specs/001-v01-foundation/contracts/base-ui-api.md)。
 
 ---
 
@@ -16,7 +18,7 @@ Azalea v0.1 采用 [Devon v0.1.0](https://github.com/poryatlas/devon.nvim/releas
 
 ### 1.2 最低 Neovim 版本要求（`>= 0.12.0`）
 
-Devon v0.1.0 和 Azalea 均要求 **Neovim ≥ 0.12.0**。Azalea 在 `0.12.0` 和参考版 `0.12.6` 上验证同一套控制台夹具。
+Devon 和 Azalea 均要求 **Neovim ≥ 0.12.0**。Azalea 在最低版本 `0.12.0`、参考版 `0.12.6` 和兼容性测试目标 `0.13.0` 上验证同一套控制台夹具。
 
 - Azalea 保持 `vim.o.winborder = ""` 的默认状态，避免 [lazy.nvim 的全屏遮罩](https://github.com/folke/lazy.nvim/blob/v11.17.5/lua/lazy/view/float.lua#L143)缩框。Devon 只读该选项。宿主为可见浮窗指定 `"rounded"`，结构浮窗用 `"none"`。若终端连边框也容纳不下，Devon 可以降级为无边框显示。
 - 缓冲区局部自动命令使用 `buffer`，不与 `pattern` 混用。
@@ -66,7 +68,7 @@ Devon v0.1.0 和 Azalea 均要求 **Neovim ≥ 0.12.0**。Azalea 在 `0.12.0` �
 
 ## 3. 四类消费场景与顶层需求抽象
 
-本文档覆盖 **1 类编辑器宿主（场景 A）+ 2 类外部控制面前端（场景 B/C）+ 1 类差异评审工作台前端（场景 D）**，共四类领域无关消费场景。场景 A 是当前接入范围。B、C、D 列出后续客户端的使用需求，表中接口设想不作为 v0.1.0 的可调用 API。
+本文档覆盖 **1 类编辑器宿主（场景 A）+ 2 类外部控制面前端（场景 B/C）+ 1 类差异评审工作台前端（场景 D）**，共四类领域无关消费场景。场景 A 是当前接入范围。B、C、D 列出后续客户端的使用需求，实际可用接口以锁定提交的能力声明为准。
 
 | 消费场景原型 | 核心业务交互需求与关键边界 | 驱动出的组件能力范畴 |
 | --- | --- | --- |
@@ -117,7 +119,7 @@ flowchart TB
 
 ### 4.3 上游接口来源
 
-[入口模块](https://github.com/poryatlas/devon.nvim/blob/v0.1.0/lua/devon/init.lua)提供统一的 `require("devon")` 门面。[帮助文档](https://github.com/poryatlas/devon.nvim/blob/v0.1.0/doc/devon.txt)和 [LuaCATS 类型](https://github.com/poryatlas/devon.nvim/blob/v0.1.0/lua/devon/types.lua)随版本固定。类型中标注预留、候选或未来版本的字段不代表当前支持。
+[入口模块](https://github.com/poryatlas/devon.nvim/blob/4cf867648d1e94c5e165c9962f5eead3babe3e5f/lua/devon/init.lua)提供统一的 `require("devon")` 门面。[帮助文档](https://github.com/poryatlas/devon.nvim/blob/4cf867648d1e94c5e165c9962f5eead3babe3e5f/doc/devon.txt)和 [LuaCATS 类型](https://github.com/poryatlas/devon.nvim/blob/4cf867648d1e94c5e165c9962f5eead3babe3e5f/lua/devon/types.lua)随版本固定。类型中标注预留、候选或未来版本的字段不代表当前支持。
 
 ---
 
@@ -138,12 +140,12 @@ flowchart TB
 
 ### 5.2 初始化、主题令牌与能力协商
 
-Devon v0.1.0 的 `api_level = 1`。宿主启动与健康检查共用同一规则，要求数值 `api_level >= 1`，再逐项调用 `ui.has(feature)`。客户端按实际使用的功能独立检查。
+Devon `v0.2.1` 的 `api_level = 2`，兼容一级 API。宿主启动与健康检查共用同一规则，要求数值 `api_level >= 1`，再逐项调用 `ui.has(feature)`。客户端按实际使用的功能独立检查。
 
 | 使用范围 | 能力键 |
 | --- | --- |
 | Azalea v0.1 必需的 9 项 | `layout`、`tree`、`table`、`log`、`prompt`、`confirm`、`actions`、`status`、`buf` |
-| 其他稳定能力，直接依赖时另查 | `win`、`render`、`chrome`、`guard`、`health` |
+| 一级 API 中的其他稳定能力，直接依赖时另查 | `win`、`render`、`chrome`、`guard`、`health` |
 | 实验性测试辅助，不参与宿主启动判断 | `testing`、`testing.grid` |
 
 `ui.help` 属于 `actions`，`ui.yank` 属于 `buf`，直接创建 `ui.popup` 或 `ui.split` 要检查 `win`。这些门面名称不能作为能力键。`ui.require({ api = 1, features = ... })` 也可批量检查，返回布尔值及失败原因。
@@ -151,7 +153,7 @@ Devon v0.1.0 的 `api_level = 1`。宿主启动与健康检查共用同一规则
 宿主只调用一次 `ui.setup(opts)`，传入以下配置。
 
 - `border = "rounded"`、`help_key = "g?"`。
-- Azalea 的 `icon_style = "ascii"` 映射为 `icons = { preset = "ascii" }`，显式 `"glyph"` 映射为 `{ preset = "nerd" }`。Devon 还支持 `"unicode"` 及带 `preset` 的覆盖表。[14 个图标槽位](https://github.com/poryatlas/devon.nvim/blob/v0.1.0/lua/devon/theme.lua#L299-L314)为 `expanded`、`collapsed`、`leaf`、`indent_guide`、`mark`、`truncate`、`separator`、`hint_sep`、`prompt`、`ok`、`warn`、`error`、`info` 和 `loading`。
+- Azalea 的 `icon_style = "ascii"` 映射为 `icons = { preset = "ascii" }`，显式 `"glyph"` 映射为 `{ preset = "nerd" }`。Devon 还支持 `"unicode"` 及带 `preset` 的覆盖表。[14 个图标槽位](https://github.com/poryatlas/devon.nvim/blob/4cf867648d1e94c5e165c9962f5eead3babe3e5f/lua/devon/theme.lua#L299-L314)为 `expanded`、`collapsed`、`leaf`、`indent_guide`、`mark`、`truncate`、`separator`、`hint_sep`、`prompt`、`ok`、`warn`、`error`、`info` 和 `loading`。
 - `highlights` 使用 Devon 的语义组名，提供适用于真彩与内置主题的链接。Devon 管理 21 个 `Devon*` 组和 `ColorScheme` 重连，保留用户定义。状态徽标同时给出文字和颜色。
 - `on_status_change` 触发状态栏重绘。宿主保留默认通知路径，独立客户端不替换全局设置。
 
@@ -171,11 +173,12 @@ Devon v0.1.0 的 `api_level = 1`。宿主启动与健康检查共用同一规则
 
 ### 5.5 数据视图与交互控件契约
 
-- **表格与树**。分别使用 `ui.table.new({ columns = columns, show_header = true })` 和 `ui.tree.new(opts?)`。两者均提供 `:render()`、`:get(id)`、`:current_id(winid?)`、`:select_by_id(id, winid?)`、`:on("cursor", fn)` 和 `:selection_source()`。刷新、排序或重排时依赖稳定 ID。表格用 `:update_cell(id, col_id, cell)` 更新单元格，窄屏隐藏的原文仍可通过 `:get(id)` 获取。树通过 `:expand(id)`、`:collapse(id)`、`:toggle(id)` 管理展开状态。在两个 Neovim 版本上记录 500 行两列多语言表格的刷新耗时中位数和第 95 百分位数，作为后续性能比较的基线。v0.1 验收要求行内容和选中状态正确。
+- **表格与树**。分别使用 `ui.table.new({ columns = columns, show_header = true })` 和 `ui.tree.new(opts?)`。两者均提供 `:render()`、`:get(id)`、`:current_id(winid?)`、`:select_by_id(id, winid?)`、`:on("cursor", fn)` 和 `:selection_source()`。刷新、排序或重排时依赖稳定 ID。表格用 `:update_cell(id, col_id, cell)` 更新单元格，窄屏隐藏的原文仍可通过 `:get(id)` 获取。树通过 `:expand(id)`、`:collapse(id)`、`:toggle(id)` 管理展开状态。在三个 Neovim 版本上分别记录 500 行两列多语言表格的刷新耗时中位数和第 95 百分位数，作为后续性能比较的基线。v0.1 验收要求行内容和选中状态正确。
 - **日志**。`ui.log.new(opts?)` 支持 `:append(chunks)`、`:clear()`、`:set_follow(bool)`。默认最多保留 2,000 行、队列 262,144 字节、未完成行 16,384 字节，每 50 ms 批量刷写待处理内容。换行结束记录，解析器剥离 ANSI 转义并处理回车覆盖。顶部裁剪时保护阅读位置，只有已开启跟随且位于末尾的窗口随日志滚动。
 - **通用展示状态**。表、树、日志支持 `:mount(pane_or_winid)`、`:set_state(kind, msg?)` 和 `:destroy()`。状态可取 `ready`、`loading`、`empty`、`error`。
 - **过滤框**。`ui.prompt(opts, done)` 在主循环同步返回句柄，调用 `handle:cancel()` 取消。可通过 `anchor = { layout = layout, pane = name }` 锚定浮窗，或用 `pane = layout:pane(name)` 嵌入。临时输入缓冲区使用 `filetype = "devon_prompt"`，关闭时销毁。`on_change` 在文本锁外合并派发，支持 `debounce_ms`。提交读取当前文本并处理待完成粘贴，多行默认用空格连接，保留首尾空白。补全菜单打开时回车先处理补全。默认 Esc、插入模式 Ctrl-C、普通模式 `q`、所有者关闭或主动取消均返回 `nil`，提交则返回字符串。清理并恢复有效焦点后仅调用一次 `done`。
-- **确认框**。`ui.confirm({ title = title }, done)` 同步返回句柄，默认选择取消。显式确认才返回 `true`。取消、外部关闭、`handle:cancel()` 或 `bind = { widget = rows, id = id }` 对应记录消失均只调用一次 `done(false)`。若外部过滤会隐藏记录，可用后端控制的 `cancel_on` 令牌区分删除与隐藏。执行前由后端复核目标状态。当前版本不传 `preview`、`arm_delay_ms` 或 `on_regenerate`。
+- **终端内打开过滤框**。从内置终端输入模式（`t`）打开时，过滤框应自动进入插入模式（`i`），连续输入不丢字。提交和取消后均应回到原终端窗口与缓冲区，停留在终端普通模式（`nt`）。
+- **确认框**。`ui.confirm({ title = title }, done)` 同步返回句柄，默认选择取消。显式确认才返回 `true`。取消、外部关闭、`handle:cancel()` 或 `bind = { widget = rows, id = id }` 对应记录消失均只调用一次 `done(false)`。若外部过滤会隐藏记录，可用后端控制的 `cancel_on` 令牌区分删除与隐藏。执行前由后端复核目标状态。Azalea v0.1 不传 `preview`、`arm_delay_ms` 或 `on_regenerate`。
 
 ### 5.6 并发进度槽、通知委托与安全复制
 
@@ -191,9 +194,9 @@ Devon v0.1.0 的 `api_level = 1`。宿主启动与健康检查共用同一规则
 采用与主流 Neovim 模块化插件（如 `snacks.nvim`、`mini.nvim`）一致的**单一进程单例 + 零重复通道**模式：
 
 1. **编辑器宿主侧（如 `azalea.nvim`）**：
-   - `azalea.nvim` 的 `README`、`PRD`、`ROADMAP`、`CONTRIBUTING`（中英文配对）和 `AGENTS.md` 已采用 `poryatlas/devon.nvim` 作为 Core 的 Base UI 依赖，并将 `nui.nvim` 移至 Tier 3。生成 `lazy-lock.json` 时使用文首所列的标签解引用提交。
+   - `azalea.nvim` 的 `README`、`PRD`、`ROADMAP`、`CONTRIBUTING`（中英文配对）和 `AGENTS.md` 已采用 `poryatlas/devon.nvim` 作为 Core 的 Base UI 依赖，并将 `nui.nvim` 移至 Tier 3。`lazy-lock.json` 使用文首所列的完整提交 SHA。
    - 宿主启动时**仅调用一次 `require("devon").setup({ ... })`**，注入主题高亮令牌映射（例如深色真彩调色板与内置 `default` 回落）、图标风格、默认边框与状态栏进度刷新桥接；
-   - 宿主独自管理全局 `vim.ui.input`（如 [`mini.input`](https://github.com/nvim-mini/mini.nvim/blob/e20f228837f8c18e5df54305f801d85f18142b73/lua/mini/input.lua#L560-L576)）、全局 `vim.ui.select`（如 [`fzf-lua` `ui_select`](https://github.com/ibhagwan/fzf-lua/blob/a3b5e6bebcc604d0286fffa1c4eb05b066a2a198/lua/fzf-lua/providers/ui_select.lua#L190-L212)）及原有全局交互注册开关。
+   - 宿主独自管理全局 `vim.ui.input`（如 [`mini.input`](https://github.com/nvim-mini/mini.nvim/blob/1345d191bb3da9c7b0e977f4387c5761f9bff68d/lua/mini/input.lua#L578-L585)）、全局 `vim.ui.select`（如 [`fzf-lua` `ui_select`](https://github.com/ibhagwan/fzf-lua/blob/a3b5e6bebcc604d0286fffa1c4eb05b066a2a198/lua/fzf-lua/providers/ui_select.lua#L190-L212)）及原有全局交互注册开关。
 2. **独立外部工具客户端侧**：
    - 插件规格只需声明唯一 UI 依赖 `dependencies = { "poryatlas/devon.nvim" }`；
    - 客户端代码**直接 `require("devon")`** 并使用其控件与样式，**禁止调用 `devon.setup()`** 以免覆盖宿主全局主题；
@@ -207,12 +210,12 @@ local ok, devon = pcall(require, "devon")
 local features = { "layout", "tree", "table", "log", "prompt", "confirm", "actions", "status", "buf" }
 if not ok or type(devon) ~= "table" or type(devon.api_level) ~= "number"
   or devon.api_level < 1 or type(devon.has) ~= "function" then
-  vim.notify("Install poryatlas/devon.nvim v0.1.0 (API level 1).", vim.log.levels.ERROR)
+  vim.notify("Restore the pinned poryatlas/devon.nvim (API level 1 or higher).", vim.log.levels.ERROR)
   return
 end
 for _, name in ipairs(features) do
   if not devon.has(name) then
-    vim.notify("Restore the pinned devon.nvim release. Missing " .. name, vim.log.levels.ERROR)
+    vim.notify("Restore the pinned devon.nvim commit. Missing " .. name, vim.log.levels.ERROR)
     return
   end
 end
@@ -231,7 +234,7 @@ devon.setup({
 local ok, devon = pcall(require, "devon")
 if not ok or type(devon) ~= "table" or type(devon.api_level) ~= "number"
   or devon.api_level < 1 or type(devon.has) ~= "function" or not devon.has("status") then
-  vim.notify("Install devon.nvim v0.1.0 with status support.", vim.log.levels.ERROR)
+  vim.notify("Install devon.nvim with API level 1 or higher and status support.", vim.log.levels.ERROR)
   return
 end
 devon.notify("Ready", vim.log.levels.INFO, { key = "client:probe", done = true })

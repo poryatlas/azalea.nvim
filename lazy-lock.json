@@ -1,6 +1,6 @@
 {
   "catppuccin": {"branch": "main", "commit": "605b4603797de970e9f3a4238c199c850da03186"},
-  "devon.nvim": {"branch": "main", "commit": "edddb3b8d8ca78729a8a92ef063f3004d76e8c21"},
+  "devon.nvim": {"branch": "main", "commit": "4cf867648d1e94c5e165c9962f5eead3babe3e5f"},
   "flash.nvim": {"branch": "main", "commit": "ec0bf2842189f65f60fd40bf3557cac1029cc932"},
   "fzf-lua": {"branch": "main", "commit": "a3b5e6bebcc604d0286fffa1c4eb05b066a2a198"},
   "grug-far.nvim": {"branch": "main", "commit": "91b7e58b6ffc6ddad5acb7a7c1df21257724449e"},

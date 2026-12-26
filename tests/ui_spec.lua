@@ -3,12 +3,12 @@ local ui = require("azalea.ui")
 local devon = require("devon")
 local tests = vim.env.AZALEA_ROOT .. "/tests/"
 local verify_ui = dofile(tests .. "base_ui_health.lua")
+local health_report = dofile(tests .. "health_report.lua")
 local scenario = vim.env.AZALEA_SCENARIO
 
 local function health(disabled)
   local origin = api.nvim_get_current_win()
-  vim.cmd("silent checkhealth azalea")
-  local lines = api.nvim_buf_get_lines(0, 0, -1, false)
+  local lines = health_report()
   verify_ui(lines, disabled)
   vim.cmd("bwipeout!")
   api.nvim_set_current_win(origin)

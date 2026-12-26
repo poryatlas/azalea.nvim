@@ -445,7 +445,7 @@ jobs:
           version: v2.1.0
           args: --check .
 
-      - name: Prepare host tools and Neovim 0.12.0 and 0.12.6
+      - name: Prepare host tools and Neovim 0.12.0, 0.12.6 and 0.13.0
         shell: sh
         run: |
           set -eu
@@ -465,7 +465,8 @@ jobs:
           # Pinned official release SHA-256 digests for nvim-linux-x86_64.tar.gz.
           for spec in \
             '0.12.0:160b69125defb16e60b283b69be112fd4850d67ac8f9a752328c20ad43ec34af' \
-            '0.12.6:474430d53e6264f6d6dd18db42d6dc9df3a1b56ca9e88a325bbf860e1a811d87'; do
+            '0.12.6:474430d53e6264f6d6dd18db42d6dc9df3a1b56ca9e88a325bbf860e1a811d87' \
+            '0.13.0:c5729f72f4e1928b5a986237f6b9e0751471724734389c3d6110dab857a805a0'; do
             version=${spec%%:*}
             expected_sha=${spec#*:}
             tarball="nvim-linux-x86_64.tar.gz"
@@ -476,10 +477,13 @@ jobs:
             tar -xzf "$scratch/${tarball}" -C "$scratch/nvim-${version}" --strip-components=1
             nvim_bin="$scratch/nvim-${version}/bin/nvim"
 
-            "$nvim_bin" --version | head -n 1
+            version_output=$("$nvim_bin" --version)
+            test "$(printf '%s\n' "$version_output" | head -n 1)" = "NVIM v$version"
+            echo "Verified Neovim $version"
           done
           echo "NVIM_0120=$scratch/nvim-0.12.0/bin/nvim" >>"$GITHUB_ENV"
           echo "NVIM_0126=$scratch/nvim-0.12.6/bin/nvim" >>"$GITHUB_ENV"
+          echo "NVIM_0130=$scratch/nvim-0.13.0/bin/nvim" >>"$GITHUB_ENV"
           echo "AZALEA_PLUGIN_CACHE=$scratch/mirrors" >>"$GITHUB_ENV"
 
       - name: Fetch and verify the nine locked mirrors before isolation
@@ -490,7 +494,7 @@ jobs:
           python3 tests/mirrors.py
           chmod -R a-w "$AZALEA_PLUGIN_CACHE"
 
-      - name: Run offline suites, PTY and traced startup checks on both Neovim versions
+      - name: Run offline suites, PTY and traced startup checks on all three Neovim versions
         shell: sh
         run: |
           set -eu
@@ -503,7 +507,7 @@ jobs:
           }
           scratch=$(mktemp -d "$RUNNER_TEMP/azalea-tests.XXXXXXXX")
           trap 'rm -rf "$scratch"' EXIT
-          for nvim_bin in "$NVIM_0120" "$NVIM_0126"; do
+          for nvim_bin in "$NVIM_0120" "$NVIM_0126" "$NVIM_0130"; do
             # 1. Syntax-check every tracked Lua file across the entire repository (NUL-delimited for UTF-8 paths).
             git ls-files -z -- '*.lua' >"$scratch/lua-files.bin"
             cat >"$scratch/syntax.lua" <<'LUA'

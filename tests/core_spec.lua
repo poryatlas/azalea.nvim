@@ -231,14 +231,15 @@ local function reading()
     assert(vim.bo.syntax ~= "" or vim.treesitter.highlighter.active[api.nvim_get_current_buf()])
     if expected then
       eq(false, vim.wo.cursorline)
-      local hits, highlight = 0, vim.hl.on_yank
-      vim.hl.on_yank = function()
-        hits = hits + 1
-      end
-      vim.cmd("normal! yy")
-      vim.hl.on_yank = highlight
-      eq(0, hits)
     end
+    local key = vim.hl.hl_op and "hl_op" or "on_yank"
+    local hits, highlight = 0, vim.hl[key]
+    vim.hl[key] = function()
+      hits = hits + 1
+    end
+    vim.cmd("normal! yy")
+    vim.hl[key] = highlight
+    eq(expected and 0 or 1, hits)
     return path
   end
   vim.o.cursorline = true
@@ -252,18 +253,33 @@ local function reading()
   open(1, 20, true)
   local bracket = home .. "/pairs.lua"
   write(bracket, "local x = (123456789)")
+  local function check_pair(expected)
+    api.nvim_win_set_cursor(0, { 1, 10 })
+    api.nvim_exec_autocmds("CursorMoved", {})
+    eq(
+      expected,
+      vim.tbl_contains(
+        vim.tbl_map(function(m)
+          return m.group
+        end, fn.getmatches()),
+        "MatchParen"
+      )
+    )
+    vim.cmd("normal! %")
+    eq(21, fn.col("."))
+  end
   vim.cmd.edit(bracket)
-  api.nvim_win_set_cursor(0, { 1, 10 })
-  api.nvim_exec_autocmds("CursorMoved", {})
-  assert(vim.b.azalea_largefile and not vim.tbl_contains(
-    vim.tbl_map(function(m)
-      return m.group
-    end, fn.getmatches()),
-    "MatchParen"
-  ))
-  vim.cmd("normal! %")
-  eq(21, fn.col("."))
+  assert(vim.b.azalea_largefile)
+  check_pair(false)
   limits.max_bytes, limits.max_lines = 1048576, 25000
+  vim.cmd.edit()
+  assert(not vim.b.azalea_largefile)
+  check_pair(true)
+  vim.cmd.AzaleaPlainRead()
+  assert(vim.b.azalea_plain_read)
+  check_pair(false)
+  vim.cmd.edit()
+  check_pair(true)
   vim.cmd.edit(large)
   api.nvim_buf_set_lines(0, 0, 1, false, { "-- unsaved" })
   refusal(function()
@@ -465,6 +481,24 @@ local function navigation()
   api.nvim_feedkeys(vim.g.mapleader .. "jxy\r", "mx", false)
   assert(package.loaded.flash)
   eq({ 2, 8 }, api.nvim_win_get_cursor(0))
+  local ignorecase, smartcase = vim.o.ignorecase, vim.o.smartcase
+  vim.o.ignorecase, vim.o.smartcase = true, true
+  api.nvim_buf_set_lines(0, 0, -1, false, { "origin", "a目标", "前 A目标" })
+  api.nvim_win_set_cursor(0, { 1, 0 })
+  api.nvim_feedkeys(vim.g.mapleader .. "jA目标\r", "mx", false)
+  eq({ 3, #"前 " }, api.nvim_win_get_cursor(0))
+  vim.o.ignorecase, vim.o.smartcase = ignorecase, smartcase
+  -- When the next match is off-screen, Flash looks back for the nearest
+  -- visible target before wrapping to the top of the buffer.
+  local rows = fn["repeat"]({ "blank" }, 100)
+  rows[2], rows[5], rows[99] = "target", "target", "target"
+  api.nvim_buf_set_lines(0, 0, -1, false, rows)
+  api.nvim_win_set_cursor(0, { 1, 0 })
+  vim.cmd("normal! zt")
+  api.nvim_win_set_cursor(0, { 9, 0 })
+  vim.cmd.redraw()
+  api.nvim_feedkeys(vim.g.mapleader .. "jtarget\r", "mx", false)
+  eq({ 5, 0 }, api.nvim_win_get_cursor(0))
   assert(fn.maparg("<leader>?", "n", false, true).desc)
   local shown = false
   -- Headless feedkeys would end the blocking read before the scheduled

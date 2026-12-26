@@ -4,11 +4,11 @@
 
 **Prerequisites**: [plan.md](plan.md) (required), [spec.md](spec.md) (required), [research.md](research.md), [data-model.md](data-model.md), [quickstart.md](quickstart.md), [contracts/](contracts/installer-cli.md)
 
-**Tests**: Explicitly required by [spec.md](spec.md) (`SC-001`–`SC-007`), [constitution.md](../../.specify/memory/constitution.md) (Principle VI), [plan.md](plan.md), and [quickstart.md](quickstart.md) across Neovim `0.12.0` and `0.12.6`. Within each user story phase, contract and integration tests are authored FIRST (expected to fail before implementation), followed by implementation tasks and a passing verification checkpoint.
+**Tests**: Explicitly required by [spec.md](spec.md) (`SC-001`–`SC-007`), [constitution.md](../../.specify/memory/constitution.md) (Principle VI), [plan.md](plan.md), and [quickstart.md](quickstart.md) across Neovim `0.12.0` and `0.12.6` in the original implementation. [Release preparation](../../docs/V0.1_RELEASE.md) adds `0.13.0` compatibility checks. Within each user story phase, contract and integration tests are authored FIRST (expected to fail before implementation), followed by implementation tasks and a passing verification checkpoint.
 
 **Isolation for all test tasks** — Use a fresh disposable `NVIM_APPNAME` and XDG roots for each case, with network isolation (`unshare -rn`) at the runner boundary or inherited from its caller. Run editor assertions after `VimEnter`, even with `-u NONE`. Only an explicit, separate preparation step may fetch real pins. Verify the nine local mirrors in `AZALEA_PLUGIN_CACHE` before provisioning. Never fetch from an offline test. [Validation guide](quickstart.md#1-prerequisites--explicit-endpoint-variables)
 
-**Organization** — 50 tasks across eight phases. User stories `US1`–`US5` appear in priority order with independent verification checkpoints. Top-level `init.lua` lands in Phase 3 after the CI prerequisites, Base UI bootstrap, and `install.sh`. [Four-slice delivery order](plan.md#delivery-slices--ci-sequencing)
+**Organization** — 60 completed tasks across ten phases. The first eight phases cover T001–T050. Phases 9 and 10 add T051–T060. User stories `US1`–`US5` appear in priority order with independent verification checkpoints. Top-level `init.lua` lands in Phase 3 after the CI prerequisites, Base UI bootstrap, and `install.sh`. [Four-slice delivery order](plan.md#delivery-slices--ci-sequencing)
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -33,7 +33,7 @@
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete.
 
-**Lock input** — [Research D1](research.md#d1-nine-locked-v01-foundation-revisions-lazy-lockjson) records the nine pins, including the published Devon `v0.1.0` commit. T013 verifies the lock from T004 before Slice 1 exits.
+**Lock input** — [Research D1](research.md#d1-nine-locked-v01-foundation-revisions-lazy-lockjson) tracks the current nine pins. T004 and T013 below record the original Slice 1 baseline with Devon `v0.1.0`. See the [Devon `v0.2.1` review](../../docs/V0.1_RELEASE.md#devon) for the subsequent lock change.
 
 - [X] T003 [P] Create the pure-data manifest in `lua/azalea/plugin_manifest.lua` with `PluginManifestEntry.name` (unique path component matching `^[A-Za-z0-9._-]+$` excluding `.` and `..`), `PluginManifestEntry.repo`, `PluginManifestEntry.tier`, `PluginManifestEntry.release`, `PluginManifestEntry.branch`, and `PluginManifestEntry.feature_flag`. Include `devon.nvim` (`poryatlas/devon.nvim`, `main`, `core`, `v0.1`). [Data model](data-model.md#11-pluginmanifestentry-luaazaleaplugin_manifestlua) · [Research D2](research.md#d2-single-source-plugin-manifest--bootstrap-outside-luaazaleaplugins)
 - [X] T004 [P] Create `lazy-lock.json` with all nine required `LockfileEntry.branch` and `LockfileEntry.commit` values. Use the nine branch and commit pairs in D1, including `devon.nvim` on `main` at `edddb3b8d8ca78729a8a92ef063f3004d76e8c21` (`v0.1.0`). [Data model](data-model.md#12-lockfileentry-lazy-lockjson) · [Research D1](research.md#d1-nine-locked-v01-foundation-revisions-lazy-lockjson)

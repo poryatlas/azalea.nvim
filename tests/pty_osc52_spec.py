@@ -89,6 +89,43 @@ function az_close()
       stray = stray, messages = vim.fn.execute("messages") })
   end)
 end
+
+function az_terminal()
+  assert(require("azalea.ui").initialized)
+  -- Make the host's <leader>tt start a real, quiet job that echoes any leaked input.
+  vim.o.shell = vim.fn.exepath("cat")
+  local win, buf, job
+  local results = {}
+  local function report(event)
+    az_report({
+      event = event, mode = vim.fn.mode(1), results = results,
+      origin = api.nvim_get_current_win() == win and api.nvim_get_current_buf() == buf,
+      prompt = vim.bo.filetype == "devon_prompt", alive = vim.fn.jobwait({job}, 0)[1] == -1,
+    })
+  end
+  local function open_prompt()
+    assert(vim.fn.mode(1) == "t")
+    local handle
+    handle = require("devon").prompt({ default = "az" }, function(value)
+      results[#results + 1] = value == nil and vim.NIL or value
+      assert(not handle:is_open())
+      report("closed")
+    end)
+    handle:on("change", function(text)
+      if text == "azdraft" then report("typing") end
+    end)
+  end
+  api.nvim_create_autocmd("TermEnter", { callback = vim.schedule_wrap(function()
+    if not buf then
+      win, buf, job = api.nvim_get_current_win(), api.nvim_get_current_buf(), vim.b.terminal_job_id
+      vim.keymap.set("t", "<C-g>", open_prompt, { buffer = buf })
+    end
+    report("terminal")
+  end) })
+  function az_settled()
+    report("settled")
+  end
+end
 """
 
 
@@ -115,18 +152,21 @@ def terminal(home, command, env, tmux):
             os._exit(127)
     exited = False
     try:
-        yield fd
-        os.write(fd, b":qa!\r")
-        deadline = time.monotonic() + 5
-        while time.monotonic() < deadline:
-            child, status = os.waitpid(pid, os.WNOHANG)
-            if child:
-                exited = True
-                assert status == 0, f"TUI exit status {status}"
-                break
-            time.sleep(0.02)
-        else:
-            raise AssertionError("TUI did not exit")
+        try:
+            yield fd
+        finally:
+            # Let Neovim finish writing state before removing the temporary
+            # home, even when a regression assertion fails with a live job.
+            os.write(fd, b":qa!\r")
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                child, status = os.waitpid(pid, os.WNOHANG)
+                if child:
+                    exited = True
+                    break
+                time.sleep(0.02)
+        assert exited, "TUI did not exit"
+        assert status == 0, f"TUI exit status {status}"
     finally:
         os.close(fd)
         if not exited:
@@ -224,6 +264,25 @@ def exercise(home, fd, tmux):
     assert final["event"] == "destroyed" and final["original"] and not final["stray"], final
     assert not re.search(r"\bE\d+:", final["messages"]), final
 
+    # The trigger, remaining text and Enter must survive a single PTY write.
+    # Re-enter the same job for Escape and check both callbacks again after idle.
+    for action, event, mode, results in [
+        (b":lua az_terminal()\r tt", "terminal", "t", []),
+        (b"\x07alea\r", "closed", "nt", ["azalea"]),
+        (b"i", "terminal", "t", ["azalea"]),
+        (b"\x07draft", "typing", "i", ["azalea"]),
+        (b"\x1b", "closed", "nt", ["azalea", None]),
+        (b":lua az_settled()\r", "settled", "nt", ["azalea", None]),
+    ]:
+        state = step(action)
+        ui = state["ui"]
+        assert ui["event"] == event and ui["mode"] == mode and ui["alive"], ui
+        assert ui["results"] == results, ui
+        if event == "typing":
+            assert ui["prompt"] and not ui["origin"] and state["lines"] == ["azdraft"], state
+        else:
+            assert ui["origin"] and not any(state["lines"]), state
+
 
 def run(tmux):
     with tempfile.TemporaryDirectory(prefix="azpty-", dir="/tmp") as directory:
@@ -247,7 +306,7 @@ def run(tmux):
         with terminal(home, command, env, tmux) as fd:
             exercise(home, fd, tmux)
         mode = "tmux-256color set-clipboard=on xterm*:clipboard" if tmux else "direct"
-        print(f"PASS PTY OSC 52 and Devon reflow NVIM_NOTTYFAST=1 TERM=xterm-256color {mode}", flush=True)
+        print(f"PASS PTY OSC 52, Devon reflow and terminal prompt NVIM_NOTTYFAST=1 TERM=xterm-256color {mode}", flush=True)
 
 
 if __name__ == "__main__":

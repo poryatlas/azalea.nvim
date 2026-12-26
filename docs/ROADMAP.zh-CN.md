@@ -28,8 +28,8 @@
 
 - POSIX 安装脚本支持 `sh install.sh --check`、`--install` 和 `--restore <id>`。默认暂存后复制，提供 `--symlink`，并在仓库检出目录之外（默认 `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`）保留受影响的托管 XDG 配置与插件数据目标的带时间戳备份，同时保持实时 XDG 状态（`undo/`、`shada/`、会话）与缓存目录不动。优先探测所选 Neovim 可执行文件，按需记录源码构建路径和旧版 Git 检出回退路径。
 - 基于 Neovim `0.12.0`，以 `0.12.6` 为参考版本。`lazy-lock.json` 锁定前 9 个 [Core 仓库](PRD.zh-CN.md#tier-1)，包括独立的 `folke/lazy.nvim`。将选定仓库检出到锁定 SHA（或针对一次性锁文件副本执行 `:Lazy restore`），按原始随附锁文件验证每个选定仓库的 `HEAD` SHA 和插件可加载性，允许未启用的 Tier-2/Tier-3 条目保持缺失。关闭启动时安装与更新检查。
-- 引入 `poryatlas/devon.nvim`，通过精简的 `lua/azalea/ui/` 宿主桥接层配置主题、全局 `mini.input` 与 `fzf-lua` 适配器以及 `mini.statusline` 单行进度。在 `lazy-lock.json` 中锁定 [Devon `v0.1.0`](https://github.com/poryatlas/devon.nvim/releases/tag/v0.1.0) 对应的提交 `edddb3b8d8ca78729a8a92ef063f3004d76e8c21`。提供默认纯键盘 SSH 操作和大文件阅读模式。[工具包设计](UI_TOOLKIT_DESIGN.md)
-- 运行 `:checkhealth azalea` 获取被动诊断。CI 检查 shell 语法，并在 Neovim `0.12.0` 和 `0.12.6` 上运行隔离测试套件。
+- 引入 `poryatlas/devon.nvim`，通过精简的 `lua/azalea/ui/` 宿主桥接层配置主题、全局 `mini.input` 与 `fzf-lua` 适配器以及 `mini.statusline` 单行进度。`lazy-lock.json` 将 [Devon `v0.2.1`](https://github.com/poryatlas/devon.nvim/releases/tag/v0.2.1) 锁定在提交 `4cf867648d1e94c5e165c9962f5eead3babe3e5f`。提供默认纯键盘 SSH 操作和大文件阅读模式。[工具包设计](UI_TOOLKIT_DESIGN.md)
+- 运行 `:checkhealth azalea` 获取被动诊断。CI 检查 shell 语法，并在 Neovim `0.12.0`、`0.12.6` 和 `0.13.0` 上运行隔离测试套件。
 
 按照[验证指南](../specs/001-v01-foundation/quickstart.md)准备镜像并导出 `AZALEA_PLUGIN_CACHE`。分别将 `NVIM_BIN` 设为各版本可执行文件的绝对路径并导出。在仓库根目录运行 `sh tests/run.sh` 执行离线测试，运行 `sh tests/smoke.sh startup oil health` 检查启动行为，并运行 `python3 tests/pty_osc52_spec.py` 收集 PTY 证据。
 
@@ -39,6 +39,7 @@
 
 - 验证暂存复制和符号链接安装，恢复原本存在与缺失的路径，并在部署前拒绝不兼容的可执行文件、拉取失败、SHA 不匹配和无法加载的插件。验证日常启动时的零网络 I/O 以及首次运行 `nvim .`。[安装脚本约定](PRD.zh-CN.md#installer-contract)
 - 验证 Devon 在刷新与调整尺寸后的树选中与展开状态、CJK 表格高亮和稳定的行选择、输入期间的实时日志，以及 Escape 只触发一次取消回调。分别仅加载 Devon 及启用 Azalea 宿主桥接层运行同一控制台测试夹具。[Base UI](PRD.zh-CN.md#base-ui)
+- 在三个 Neovim 版本上通过宿主 PTY 验证连续输入、提交、Escape 取消以及终端焦点和模式恢复。发布 Azalea 前需完成仓库审查并通过托管 CI。[发布清单与证据](V0.1_RELEASE.zh-CN.md)
 - 分开报告 PTY 仅复制 OSC 52 的证据与无头 CI 结果。测试代表性大缓冲区和纯文本阅读方式。[运行需求](PRD.zh-CN.md#operations)
 
 <a name="v02"></a>

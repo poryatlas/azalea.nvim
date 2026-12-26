@@ -37,7 +37,8 @@ function M.setup()
     callback = function(event)
       local flags = vim.b[event.buf]
       if not flags.azalea_largefile and not flags.azalea_plain_read then
-        vim.hl.on_yank()
+        local highlight = vim.hl.hl_op or vim.hl.on_yank
+        highlight()
       end
     end,
   })
