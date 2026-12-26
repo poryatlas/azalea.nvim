@@ -186,7 +186,14 @@ grep -q 'missing Git index baseline' "$case_dir/out" || fail "missing legacy bac
 cp "$case_dir/published" "$backup/published.tsv"
 cp "$case_dir/checksums" "$backup/checksums.sha256"
 "$GIT_BIN" -C "$p" pack-refs --all
-"$GIT_BIN" -C "$p" repack -adq
+# Git 2.53 can rewrite .git/shallow during repack. Use the installer's
+# umask for the benign refresh and test protected mode changes separately.
+(umask 077; "$GIT_BIN" -C "$p" repack -adq)
+if [ -f "$p/.git/shallow" ]; then
+  chmod u+x "$p/.git/shallow"
+  expect 4 --restore "$id"
+  chmod u-x "$p/.git/shallow"
+fi
 # A repack can generate the dumb-HTTP ref advertisement. Protect other data.
 cp -p "$p/.git/info/refs" "$case_dir/server-refs"
 echo personal >"$p/.git/info/refs"

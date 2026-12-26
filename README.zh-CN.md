@@ -10,7 +10,7 @@
   <a href="docs/PRD.zh-CN.md">产品需求</a> · <a href="docs/ROADMAP.zh-CN.md">路线图</a> · <a href="CONTRIBUTING.zh-CN.md">贡献指南</a> · <a href="LICENSE">MIT 许可证</a>
 </p>
 
-`poryatlas/azalea.nvim` 得名于城都地区的桧皮镇（Azalea Town），图标为呆呆兽之井。当前检出版本包含面向 Linux x86-64 的 **`v0.1` 实现，尚未发布**。
+`poryatlas/azalea.nvim` 得名于城都地区的桧皮镇（Azalea Town），图标为呆呆兽之井。当前检出版本包含面向 Linux x86-64 的 **`v0.1` 实现，尚未发布**。详见[发布说明与待办](docs/V0.1_RELEASE.zh-CN.md)。
 
 <a name="readme-design"></a>
 
@@ -45,7 +45,7 @@ sh install.sh --check && sh install.sh --install && nvim .
 
 ## Neovim 与平台支持
 
-API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。参考版本随全部精选插件共同支持的最新稳定版更新。官方 Linux x86-64 预编译 Neovim 要求 `GLIBC_2.34`。优先探测已选定的 Neovim 可执行文件；若预编译二进制无法在旧版 glibc Linux 服务器（例如 glibc 2.32）上运行，再从源码构建受支持的 Neovim 版本并重新运行 `sh install.sh --check`。`lazy.nvim` 默认的部分克隆路径要求 Git >= 2.19，因此 `install.sh` 在旧版 Git 主机上使用兼容的检出路径。
+API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。CI 还在 **0.13.0** 上验证兼容性。官方 Linux x86-64 预编译 Neovim 要求 `GLIBC_2.34`。优先探测已选定的 Neovim 可执行文件；若预编译二进制无法在旧版 glibc Linux 服务器（例如 glibc 2.32）上运行，再从源码构建受支持的 Neovim 版本并重新运行 `sh install.sh --check`。`lazy.nvim` 默认的部分克隆路径要求 Git >= 2.19，因此 `install.sh` 在旧版 Git 主机上使用兼容的检出路径。
 
 官方 `tree-sitter-cli` 二进制可能要求 `GLIBC_2.35`–`GLIBC_2.39`，官方 Neovim 不附带 C++ 解析器。单独构建或暂存兼容的解析器和查询，使日常编辑无需 `tree-sitter-cli`。见[工具链需求](docs/PRD.zh-CN.md#toolchains)。
 
@@ -53,7 +53,7 @@ API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。参考�
 
 ## 工具控制界面的 Base UI
 
-[`poryatlas/devon.nvim` `v0.1.0`](https://github.com/poryatlas/devon.nvim/releases/tag/v0.1.0) 提供原生布局、树、多语言表格、流式日志、实时筛选和默认选中取消的确认框。Azalea 通过精简的 `lua/azalea/ui/` 桥接层配置 Devon 一次，注册 Core 的 `mini.input` 与 `fzf-lua` 全局交互，并在 `mini.statusline` 中显示 Devon 的单行进度。独立客户端直接使用 `require("devon")`，在 Azalea 中运行时自动沿用宿主样式和进度集成。见 [Base UI 约定](docs/PRD.zh-CN.md#base-ui)与[工具包设计](docs/UI_TOOLKIT_DESIGN.md)。
+Azalea 锁定了 [`poryatlas/devon.nvim` `v0.2.1`](https://github.com/poryatlas/devon.nvim/releases/tag/v0.2.1)。在终端输入模式下打开提示框并立即输入时，该版本会保留首字符。Devon 提供原生布局、树、多语言表格、流式日志、实时筛选和默认选中取消的确认框。Azalea 通过精简的 `lua/azalea/ui/` 桥接层配置 Devon 一次，注册 Core 的 `mini.input` 与 `fzf-lua` 全局交互，并在 `mini.statusline` 中显示 Devon 的单行进度。独立客户端直接使用 `require("devon")`，在 Azalea 中运行时自动沿用宿主样式和进度集成。见 [Base UI 约定](docs/PRD.zh-CN.md#base-ui)与[工具包设计](docs/UI_TOOLKIT_DESIGN.md)。
 
 <a name="readme-plugins"></a>
 

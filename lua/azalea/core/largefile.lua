@@ -3,10 +3,29 @@ local api = vim.api
 
 -- The bundled matchparen has no buffer-local switch. Gate only its native
 -- highlighting callbacks, preserving cleanup, other plugins and % navigation.
+local guarded_highlight
 local function guard_matchparen()
   if vim.fn.exists("#matchparen") == 0 then
     return
   end
+  -- Neovim 0.13 routes both autocmds and :DoMatchParen through this Lua
+  -- function. The command can visit windows other than the current one.
+  local native = package.loaded["nvim.matchparen"]
+  if native and type(native.highlight_matching_pair) == "function" and type(native.remove_matches) == "function" then
+    local highlight = native.highlight_matching_pair
+    if highlight ~= guarded_highlight then
+      guarded_highlight = function(win)
+        local flags = vim.b[api.nvim_win_get_buf(win or 0)]
+        if flags.azalea_largefile or flags.azalea_plain_read then
+          return native.remove_matches(win)
+        end
+        return highlight(win)
+      end
+      native.highlight_matching_pair = guarded_highlight
+    end
+    return
+  end
+  -- Neovim 0.12 uses script-local Vimscript functions.
   local script = vim.fn.getscriptinfo({ name = "/plugin/matchparen.vim$" })[1]
   if not script then
     return

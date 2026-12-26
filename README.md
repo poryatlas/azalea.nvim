@@ -10,7 +10,7 @@
   <a href="docs/PRD.md">Product requirements</a> · <a href="docs/ROADMAP.md">Roadmap</a> · <a href="CONTRIBUTING.md">Contributing</a> · <a href="LICENSE">MIT License</a>
 </p>
 
-`poryatlas/azalea.nvim` takes its name from Azalea Town in Johto. The icon depicts Slowpoke Well. This checkout contains the **unreleased `v0.1` implementation** for Linux x86-64.
+`poryatlas/azalea.nvim` takes its name from Azalea Town in Johto. The icon depicts Slowpoke Well. This checkout contains the **unreleased `v0.1` implementation** for Linux x86-64. See the [release notes and outstanding checks](docs/V0.1_RELEASE.md).
 
 <a name="readme-design"></a>
 
@@ -45,7 +45,7 @@ The installer verifies all 9 repositories' `HEAD` SHAs and loadability against t
 
 ## Neovim and Platform Support
 
-The API floor is **Neovim >= 0.12.0** and the reference version is **0.12.6**. The reference follows the latest stable version jointly supported by the curated plugins. Official Linux x86-64 prebuilt Neovim requires `GLIBC_2.34`. Probe the selected Neovim executable first; if the prebuilt binary cannot run on an older-glibc Linux server (e.g., glibc 2.32), build a supported Neovim version from source and re-run `sh install.sh --check`. Note that `lazy.nvim`'s default partial-clone path requires Git >= 2.19, so `install.sh` uses a compatible checkout path on older Git hosts.
+The API floor is **Neovim >= 0.12.0** and the reference version is **0.12.6**. CI also tests **0.13.0** for compatibility. Official Linux x86-64 prebuilt Neovim requires `GLIBC_2.34`. Probe the selected Neovim executable first; if the prebuilt binary cannot run on an older-glibc Linux server (e.g., glibc 2.32), build a supported Neovim version from source and re-run `sh install.sh --check`. Note that `lazy.nvim`'s default partial-clone path requires Git >= 2.19, so `install.sh` uses a compatible checkout path on older Git hosts.
 
 Official `tree-sitter-cli` binaries can require `GLIBC_2.35`–`GLIBC_2.39`, and official Neovim ships without a C++ parser. Build or stage compatible parsers and queries separately so day-to-day editing needs no `tree-sitter-cli`. See the [toolchain requirements](docs/PRD.md#toolchains).
 
@@ -53,7 +53,7 @@ Official `tree-sitter-cli` binaries can require `GLIBC_2.35`–`GLIBC_2.39`, and
 
 ## Base UI for Tool Controls
 
-[`poryatlas/devon.nvim` `v0.1.0`](https://github.com/poryatlas/devon.nvim/releases/tag/v0.1.0) provides native layouts, trees, multilingual tables, streaming logs, live filters, and Cancel-default confirmation. Azalea's thin `lua/azalea/ui/` bridge configures Devon once, registers the Core `mini.input` and `fzf-lua` global prompts, and displays Devon's single-line progress in `mini.statusline`. Standalone clients use `require("devon")` directly and inherit the host's styling and progress integration when running inside Azalea. See the [Base UI contract](docs/PRD.md#base-ui) and [toolkit design](docs/UI_TOOLKIT_DESIGN.md).
+Azalea pins [`poryatlas/devon.nvim` `v0.2.1`](https://github.com/poryatlas/devon.nvim/releases/tag/v0.2.1). This version preserves the first character typed immediately after opening a prompt from Terminal mode. Devon provides native layouts, trees, multilingual tables, streaming logs, live filters, and Cancel-default confirmation. Azalea's thin `lua/azalea/ui/` bridge configures Devon once, registers the Core `mini.input` and `fzf-lua` global prompts, and displays Devon's single-line progress in `mini.statusline`. Standalone clients use `require("devon")` directly and inherit the host's styling and progress integration when running inside Azalea. See the [Base UI contract](docs/PRD.md#base-ui) and [toolkit design](docs/UI_TOOLKIT_DESIGN.md).
 
 <a name="readme-plugins"></a>
 

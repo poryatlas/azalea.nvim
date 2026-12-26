@@ -2,7 +2,7 @@
 
 **Feature**: [spec.md](spec.md) | **Date**: 2026-12-02
 
-This research records plugin pins, Neovim `0.12.0`/`0.12.6` API boundaries, installer contention and backup semantics, and resolved clarifications from `spec.md`. The nine foundation revisions below include the published Devon release.
+This research records plugin pins, Neovim `0.12.0`/`0.12.6` API boundaries, installer contention and backup semantics, and resolved clarifications from `spec.md`. D1 includes the subsequent dependency review for the unreleased Azalea `v0.1`.
 
 ---
 
@@ -20,10 +20,20 @@ This research records plugin pins, Neovim `0.12.0`/`0.12.6` API boundaries, inst
 | `fzf-lua` | `ibhagwan/fzf-lua` | `main` | `a3b5e6bebcc604d0286fffa1c4eb05b066a2a198` | observed `main` |
 | `oil.nvim` | `stevearc/oil.nvim` | `master` | `17c0a8faaf48298a0c0cfb0d757c0eaee4ff7a32` | `v2.16.0` |
 | `grug-far.nvim` | `MagicDuck/grug-far.nvim` | `main` | `91b7e58b6ffc6ddad5acb7a7c1df21257724449e` | `1.6.80` |
-| `devon.nvim` | `poryatlas/devon.nvim` | `main` | `edddb3b8d8ca78729a8a92ef063f3004d76e8c21` | `v0.1.0` |
+| `devon.nvim` | `poryatlas/devon.nvim` | `main` | `4cf867648d1e94c5e165c9962f5eead3babe3e5f` | [`v0.2.1`](https://github.com/poryatlas/devon.nvim/releases/tag/v0.2.1) (peeled commit) |
 
-- **Devon release** — The [v0.1.0 release](https://github.com/poryatlas/devon.nvim/releases/tag/v0.1.0) and `git rev-parse 'v0.1.0^{commit}'` in a tagged checkout agree on the full SHA above. T004 records the nine branch and commit pairs in `lazy-lock.json`. T013 checks them against the manifest before Slice 1 exits. The [host contract](contracts/base-ui-api.md#1-module-surface-requireazaleaui) lists the API level 1 capabilities.
-- **Verification status** — All nine upstream revisions are recorded (including `mini.nvim v0.18.0^{}` and `fzf-lua` `a3b5e6be...`, which enforces `fzf >= 0.36.0`). Slice 2 qualifies all nine pins on Neovim `0.12.0` and `0.12.6` by comparing checked-out Git `HEAD` SHAs and verifying clean and replacement loadability after `VimEnter` through `install.sh --install` and CI smoke tests. [Quickstart](quickstart.md)
+- **Devon review** — T004 originally pinned [`v0.1.0`](https://github.com/poryatlas/devon.nvim/releases/tag/v0.1.0) at `edddb3b8d8ca78729a8a92ef063f3004d76e8c21`. [`v0.2.0`](https://github.com/poryatlas/devon.nvim/releases/tag/v0.2.0) peels to `3d1275d330d5718a783f9310045f27bb910d1c2b`. Both predate [PR #9](https://github.com/poryatlas/devon.nvim/pull/9). `v0.2.1` contains the terminal prompt fix, exposes API level 2 and preserves the [level 1 host contract](contracts/base-ui-api.md#1-module-surface-requireazaleaui). The other eight pins are unchanged.
+- **Tag verification** — The annotated tag `v0.2.1` resolves to the same commit tested before Devon published the release. Run these checks in a full Devon mirror with tags. Offline installations only need the locked commit.
+
+```sh
+set -eu
+test "$(git rev-parse refs/tags/v0.2.1)" = b46955e3ca39380fb1d40faeb162936188363dbf
+commit=$(git rev-parse 'refs/tags/v0.2.1^{commit}')
+test "$commit" = 4cf867648d1e94c5e165c9962f5eead3babe3e5f
+git merge-base --is-ancestor 4c130724e124c6625f2e7e4cc104da0fb30c1200 "$commit"
+```
+
+- **Azalea validation** — Run the [full validation](quickstart.md) on Neovim `0.12.0`, `0.12.6` and `0.13.0`. Compare each installed Git `HEAD` with the original lock and verify clean and replacement loadability after `VimEnter`. See the [dependency review](../../docs/V0.1_RELEASE.md#devon).
 - **Rationale**:
   - `mini.nvim` `v0.18.0` includes all five Core modules (`mini.surround`, `mini.statusline`, `mini.icons`, `mini.bufremove`, `mini.input`). Storing its peeled commit SHA (`1345d191...`) rather than the annotated tag object SHA guarantees `git rev-parse HEAD` verification succeeds.
   - `poryatlas/devon.nvim` supplies the same native UI components to Azalea and standalone clients and requires only Neovim `>= 0.12.0`. [Toolkit design](../../docs/UI_TOOLKIT_DESIGN.md)
@@ -77,6 +87,8 @@ This research records plugin pins, Neovim `0.12.0`/`0.12.6` API boundaries, inst
 
 ## D4. CI-Safe 4-Slice Delivery Order & Runner Ownership
 
+These slices describe the original delivery sequence. For current version coverage, use the [release checks](../../docs/V0.1_RELEASE.md#evidence).
+
 - **Decision**: Sequence `v0.1` delivery on `feat/v0.1-core` in four CI-green slices aligned directly with `tasks.md` phases and explicit `tests/run.sh` modes:
   1. **Slice 1 (Phase 1 Setup + Phase 2 Foundational — Core Metadata, Config, Base Core, `--unit` Runner & Slice 1 CI Gate)**: `stylua.toml`, `lua/azalea/plugin_manifest.lua`, `lazy-lock.json` (nine pins from D1), `lua/azalea/config.lua`, `lua/azalea/core/{init,options,root,toolchains}.lua`, `lua/azalea/lazy.lua`, baseline `lua/azalea/plugins/{ui,navigation}.lua`, `tests/core_spec.lua` (`AZALEA_TEST_SUITE=unit`), minimal `tests/run.sh` (`--unit` mode runnable unprovisioned on `0.12.0` & `0.12.6`), and wiring dual-endpoint `sh tests/run.sh --unit` directly into `.github/workflows/ci.yml` so Slice 1 CI executes its behavioral gate rather than `loadfile` alone. Top-level `init.lua` is intentionally deferred so CI does not boot an unprovisioned data directory.
   2. **Slice 2 (Phase 3 US1 🎯 MVP — Entry Point, Reversible Installer, CI Startup Gate & Offline Installer Suite)**: `.github/workflows/ci.yml` prerequisites (`fzf >= 0.36.0`, `rg`, `fd` shim exported on `PATH` before network isolation, `flock`) plus hardened startup-only `--cmd`/`-c`/`timeout`/`strace -f -s 0` smoke, `lua/azalea/ui/init.lua` bootstrap (including shared `ui.REQUIRED_DEVON_API_LEVEL`, `ui.REQUIRED_DEVON_FEATURES`, and `ui.check_devon()`), complete POSIX `install.sh`, top-level `init.lua` (landed after CI prereqs, UI bootstrap, and `install.sh`), and `tests/install_spec.sh` using an explicit two-phase offline mirror flow (online pre-fetch or read-only bundle populates and verifies all 9 real commit objects in `--plugin-cache` BEFORE entering `unshare -rn`; synthetic repos are reserved for fault injection). Slice 2 provisions all nine locked commits and qualifies the pins and offline startup on `0.12.0` and `0.12.6`.
@@ -101,6 +113,12 @@ This research records plugin pins, Neovim `0.12.0`/`0.12.6` API boundaries, inst
   - **Remaining core plugin defaults**: `oil.nvim` eager (`lazy = false`, default directory explorer for `nvim .`); `flash.nvim` lazy on Normal `<leader>j` only (`modes.char.enabled = false`, `modes.search.enabled = false`); `which-key.nvim` manual-only (`triggers = {}`, bound to `<leader>?`).
 - **Rationale**: Every rule resolves a concrete behavior empirically verified across Neovim `0.12.0` and `0.12.6`.
 - **Alternatives considered**: Checking only `vim.treesitter.get_parser` for `<leader>fs` (rejected: silently returns without opening any picker on clean Neovim 0.12 Lua/C/Markdown/Vim buffers).
+
+### Neovim 0.13.0 compatibility follow-up
+
+- The health report buffer appears before its final content. Wait for the same buffer to become a complete `checkhealth` report (`nomodifiable`) under the original deadline. Preserve error assertions and empty stderr in smoke tests.
+- The native MatchParen plugin now uses Lua. Keep the guard on the target window, including when `:DoMatchParen` visits multiple windows. Use `vim.hl.hl_op` for yank highlighting when available.
+- The pinned Flash matcher accesses `search_match_lines`, which Neovim 0.13.0 no longer exports. A visible-only matcher changes which occurrence Enter selects when the next match is off screen. Keep Flash's search traversal and resolve each match with `searchpos()` in the current jump only. See [the navigation contract](contracts/health-and-core.md).
 
 ---
 

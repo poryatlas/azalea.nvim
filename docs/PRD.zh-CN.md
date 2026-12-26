@@ -21,7 +21,7 @@
 
 ### REQ-CORE-01
 
-API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。参考版本随全部精选插件共同支持的最新稳定版更新。官方 Linux x86-64 预编译 Neovim 要求 `GLIBC_2.34`。安装前优先探测所选 Neovim 可执行文件的兼容性；若在旧版 glibc Linux 服务器（例如 glibc 2.32）上探测失败，再提供并记录从源码构建受支持 Neovim 版本的路径。`lazy.nvim` 默认的部分克隆路径要求 Git >= 2.19，因此 `install.sh` 在旧版 Git 主机上使用兼容的 Git 检出路径。
+API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。另在 **0.13.0** 上验证兼容性。待精选插件共同支持新版本后再更新参考版本。官方 Linux x86-64 预编译 Neovim 要求 `GLIBC_2.34`。安装前优先探测所选 Neovim 可执行文件的兼容性；若在旧版 glibc Linux 服务器（例如 glibc 2.32）上探测失败，再提供并记录从源码构建受支持 Neovim 版本的路径。`lazy.nvim` 默认的部分克隆路径要求 Git >= 2.19，因此 `install.sh` 在旧版 Git 主机上使用兼容的 Git 检出路径。
 
 | 原生能力 | 默认行为或显式操作 |
 | --- | --- |
@@ -68,8 +68,8 @@ API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。参考�
 
 | 组件 | 职责 |
 | --- | --- |
-| `poryatlas/devon.nvim` 窗口与动作 | [Devon `v0.1.0`](https://github.com/poryatlas/devon.nvim/releases/tag/v0.1.0) 要求 Neovim `>= 0.12.0`，无第三方运行时依赖。负责原生 `popup`、`split`、响应式 `layout` 和由动作定义驱动的 `help`。控制台缓冲区的局部键位 `g?` 打开帮助，保留原生反向搜索 `?`。 |
-| Devon 数据视图与控件 | `tree` 按稳定的后端 ID 保留展开与选中状态。`table` 使用稳定行 ID、显示格宽布局和 UTF-8 字节范围 extmark。`log` 有界批量写入流式输出并保持阅读视口。原生缓冲区支持 `/` 搜索、内部寄存器 `yy` 复制和显式 `"+y` OSC 52 复制。`devon.yank` 在显式操作时复制原始值。`prompt` 使用 `filetype = "devon_prompt"`，在文本锁之外派发筛选变更（避免 `E565`），并在提交时读取当前缓冲区以保留快速输入的字符。`confirm` 默认选中取消。两者都同步返回句柄。调用 `handle:cancel()` 取消时，输入框执行一次 `done(nil)`，确认框执行一次 `done(false)`。 |
+| `poryatlas/devon.nvim` 窗口与动作 | [Devon `v0.2.1`](https://github.com/poryatlas/devon.nvim/releases/tag/v0.2.1) 要求 Neovim `>= 0.12.0`，无第三方运行时依赖。负责原生 `popup`、`split`、响应式 `layout` 和由动作定义驱动的 `help`。控制台缓冲区的局部键位 `g?` 打开帮助，保留原生反向搜索 `?`。 |
+| Devon 数据视图与控件 | `tree` 按稳定的后端 ID 保留展开与选中状态。`table` 使用稳定行 ID、显示格宽布局和 UTF-8 字节范围 extmark。`log` 有界批量写入流式输出并保持阅读视口。原生缓冲区支持 `/` 搜索、内部寄存器 `yy` 复制和显式 `"+y` OSC 52 复制。`devon.yank` 在显式操作时复制原始值。`prompt` 使用 `filetype = "devon_prompt"`，在文本锁之外派发筛选变更（避免 `E565`），并在提交时读取当前缓冲区以保留快速输入的字符。`confirm` 默认选中取消。两者都同步返回句柄。从终端输入模式（`t`）打开的提示框进入插入模式（`i`）并接受连续输入。提交或按 Escape 取消均只触发一次回调，并返回原终端窗口与缓冲区的终端普通模式（`nt`）。调用 `handle:cancel()` 取消时，输入框执行一次 `done(nil)`，确认框执行一次 `done(false)`。 |
 | 全局 `vim.ui.input` 与 `vim.ui.select` | 使用 Core 的 `mini.input` 提供全局浮动 `vim.ui.input` 输入（等待用户提交期间保持编辑器事件和后台子进程日志持续输出）。以 `{ no_hide = true }` 注册 Core 的 `fzf-lua`，使 Escape 恰好回调一次 `(nil, nil)`。两个适配器均不新增仓库。 |
 | 通知与进度 | Devon 将一次性消息委托给配置的通知渲染器，并按键跟踪并发进度。单行 `mini.statusline` 段显示最近更新的条目及其他活动条目的数量。此段显示 LSP 和工具操作进度，并转义字面 `%`。`mini.statusline.section_lsp()` 只显示已附加的客户端数量。可选的 `mini.notify` 使用紧凑无边框样式，并设 `lsp_progress.enable = false`，以避免同名客户端的进度令牌冲突。 |
 
@@ -79,7 +79,7 @@ API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。参考�
 
 宿主桥接接口位于 `lua/azalea/ui/init.lua`，主题配置位于 `lua/azalea/ui/theme.lua`。
 
-宿主初始化和 `:checkhealth azalea` 共用同一套兼容性检查。要求 `devon.api_level >= 1`，并用 `devon.has(...)` 逐项检查 `layout`、`tree`、`table`、`log`、`prompt`、`confirm`、`actions`、`status` 和 `buf`。其中 `devon.help` 对应 `actions`，`devon.yank` 对应 `buf`。直接调用 `popup` 或 `split` 的客户端还需检查 `win`。
+[锁定的 Devon 版本](V0.1_RELEASE.zh-CN.md#devon)提供第 2 级 API。宿主初始化和 `:checkhealth azalea` 共用同一套兼容性检查。要求 `devon.api_level >= 1`，并用 `devon.has(...)` 逐项检查 `layout`、`tree`、`table`、`log`、`prompt`、`confirm`、`actions`、`status` 和 `buf`。其中 `devon.help` 对应 `actions`，`devon.yank` 对应 `buf`。直接调用 `popup` 或 `split` 的客户端还需检查 `win`。
 
 | 接口 | 约定 |
 | --- | --- |
@@ -108,7 +108,7 @@ Core 仓库默认全部启用，具体加载条件由各自职责与本地覆盖
 | --- | --- | --- |
 | 1 | `folke/lazy.nvim` | 独立插件管理器，设置 `install.missing = false` 和 `checker.enabled = false`。 |
 | 2 | `nvim-mini/mini.nvim` | 5 个 Core 模块。`mini.surround` 使用 `gs`。`mini.statusline` 添加单行 LSP 和操作进度段。`mini.icons` 默认 `style = "ascii"`，可选 `"glyph"`。`mini.bufremove` 使用 `<leader>bd`。`mini.input` 提供浮动 `vim.ui.input`。 |
-| 3 | `poryatlas/devon.nvim` | `v0.1.0` 提供原生窗口、布局、键盘帮助、树、表格、流式日志、实时筛选、确认框、显式复制和共享进度。详见 [Base UI 约定](#base-ui)与[工具包设计](UI_TOOLKIT_DESIGN.md)。 |
+| 3 | `poryatlas/devon.nvim` | `v0.2.1` 提供原生窗口、布局、键盘帮助、树、表格、流式日志、实时筛选、确认框、显式复制和共享进度。详见 [Base UI 约定](#base-ui)与[工具包设计](UI_TOOLKIT_DESIGN.md)。 |
 | 4 | `folke/which-key.nvim` | 使用 `<leader>?` 手动查看按键提示，设置 `triggers = {}`。 |
 | 5 | `catppuccin/nvim` | 默认 RGB 深色配色为 `catppuccin-mocha`。在 `VimEnter` 或 `OptionSet termguicolors` 确认真彩色后应用，原生 `default` 为回退。`colorscheme` 未设置或指定任意 `catppuccin*` 变体（`catppuccin`、`catppuccin-mocha`、`catppuccin-macchiato`、`catppuccin-frappe`、`catppuccin-latte`）时保持启用，仅当 `local.lua` 选择非 Catppuccin 配色时自动设置 `enabled = false`。 |
 | 6 | `folke/flash.nvim` | 只在普通模式使用 `<leader>j` 显示跳转标签。设置 `modes.char.enabled = false` 和 `modes.search.enabled = false`。调用时加载。 |
@@ -286,7 +286,7 @@ return {
 
 | 验证层级 | 所需证据 |
 | --- | --- |
-| 离线无头 | 在 Neovim `0.12.0` 和 `0.12.6` 的隔离环境中测试断网启动、安装备份与恢复、插件锁定 SHA 与加载、解析器与查询运行、UI 和目录边界。 |
+| 离线无头 | 在 Neovim `0.12.0`、`0.12.6` 和 `0.13.0` 的隔离环境中测试断网启动、安装备份与恢复、插件锁定 SHA 与加载、解析器与查询运行、UI 和目录边界。从调用 `:checkhealth azalea` 到读取完整报告的总时限为 5,000 ms，包括异步渲染。 |
 | PTY / OSC 52 | 验证直接 SSH 和 tmux 场景中的纯键盘操作、复制字节、会话缓存粘贴及查询行为。 |
 | 实际 LSP / 外部前端 | 在代表性项目和已验证平台上运行真实服务端、格式化程序及显式激活的外部工具。单独记录需要身份验证的场景。 |
 

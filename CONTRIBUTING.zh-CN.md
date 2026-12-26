@@ -103,7 +103,7 @@ fix(ssh): restore clipboard forwarding
 - 以原生 Neovim 为先，支持 **Neovim >= 0.12.0**，参考版本 **0.12.6**。使用独立的 `folke/lazy.nvim`，不继承第三方发行套件。设置 `install.missing = false` 和 `checker.enabled = false`，使日常启动的网络 I/O 为零。
 - 验证 `install.sh` 的暂存及存放在仓库之外的带时间戳 XDG 备份与恢复。修改安装前探测 Neovim 可执行文件兼容性。将选定锁定仓库检出到固定提交（或针对一次性锁文件副本执行 `:Lazy restore`），按原始随附 `lazy-lock.json` 验证每个选定仓库的实际 `HEAD` SHA 和可加载性，允许未启用的 Tier-2 和 Tier-3 条目保持缺失。安装或更新期间严禁运行 `nvim --headless "+Lazy! sync" +qa`。[安装脚本约定](docs/PRD.zh-CN.md#installer-contract)
 - 遵守[插件分层与单一职责约定](docs/PRD.zh-CN.md#local-configuration)。保持 `autoformat = false`，显式绑定可执行文件，保持全局 `PATH`，并默认关闭 Tier-2 和 Tier-3 功能。
-- 遵循 [Base UI 约定](docs/PRD.zh-CN.md#base-ui)。原生控制台组件由 `poryatlas/devon.nvim` 提供，宿主配置位于精简的 `lua/azalea/ui/` 桥接层。使用锁定的 Devon `v0.1.0`，分别在独立环境和 Azalea 中运行同一控制台测试夹具。验证客户端直接加载 Devon，检查 `devon.api_level >= 1`，并通过 `devon.has(...)` 查询所需能力。[工具包设计](docs/UI_TOOLKIT_DESIGN.md)
+- 遵循 [Base UI 约定](docs/PRD.zh-CN.md#base-ui)。原生控制台组件由 `poryatlas/devon.nvim` 提供，宿主配置位于精简的 `lua/azalea/ui/` 桥接层。使用 [Devon `v0.2.1` 的锁定提交](docs/V0.1_RELEASE.zh-CN.md#devon)，分别在独立环境和 Azalea 中运行同一控制台测试夹具。验证客户端直接加载 Devon，检查 `devon.api_level >= 1`，并通过 `devon.has(...)` 查询所需能力。[工具包设计](docs/UI_TOOLKIT_DESIGN.md)
 - `v0.3` 规划的工具目录采用纯数据并与编辑器核心分离。在验证固定检出 `commit` 后通过经验证的 `subdir` 路径安装单体仓库客户端，凭据和领域逻辑均由外部工具负责。[前端约定](docs/PRD.zh-CN.md#external-tools)
 
 <a name="contributing-verification"></a>
@@ -116,13 +116,13 @@ fix(ssh): restore clipboard forwarding
 unshare -rn true && sh tests/run.sh --unit
 ```
 
-完整验证前，请按[验收指南](specs/001-v01-foundation/quickstart.md)将 `NVIM_0120`、`NVIM_0126` 分别设为 Neovim `0.12.0` 和 `0.12.6` 的绝对路径，导出 `AZALEA_PLUGIN_CACHE`，指向仓库外含 9 个 `<name>.git` 裸镜像的绝对路径。安装脚本也读取此变量。若需联网准备镜像，可指定一个尚不存在且父目录已存在的缓存目录，单独执行 `"$NVIM_0120" --headless -u NONE -i NONE --noplugin -l tests/prepare.lua`。测试使用独立的 `NVIM_APPNAME` 和临时 XDG 根目录，在断网环境中验证 `VimEnter` 后的行为。
+完整验证前，请按[验收指南](specs/001-v01-foundation/quickstart.md)将 `NVIM_0120`、`NVIM_0126`、`NVIM_0130` 分别设为 Neovim `0.12.0`（最低）、`0.12.6`（参考）和 `0.13.0`（兼容性验证）的绝对路径，导出 `AZALEA_PLUGIN_CACHE`，指向仓库外含 9 个 `<name>.git` 裸镜像的绝对路径。安装脚本也读取此变量。若需联网准备镜像，可指定一个尚不存在且父目录已存在的缓存目录，单独执行 `"$NVIM_0120" --headless -u NONE -i NONE --noplugin -l tests/prepare.lua`。测试使用独立的 `NVIM_APPNAME` 和临时 XDG 根目录，在断网环境中验证 `VimEnter` 后的行为。
 
 ```sh
 (
   set -eu
   python3 tests/mirrors.py
-  for bin in "$NVIM_0120" "$NVIM_0126"; do
+  for bin in "$NVIM_0120" "$NVIM_0126" "$NVIM_0130"; do
     NVIM_BIN="$bin" sh tests/run.sh
     NVIM_BIN="$bin" python3 tests/pty_osc52_spec.py
     NVIM_BIN="$bin" sh tests/smoke.sh startup oil health
@@ -134,8 +134,8 @@ unshare -rn true && sh tests/run.sh --unit
 
 | 验证层级 | 覆盖范围 |
 | --- | --- |
-| 离线无头 | 冒烟与契约检查，包含暂存安装与恢复、锁定插件加载、导航和 Base UI。 |
-| PTY / OSC 52 | 通过伪终端捕获终端行为和剪贴板序列。 |
+| 离线无头 | 冒烟与契约检查，包含暂存安装与恢复、锁定插件加载、导航和 Base UI。所有版本均须在 5,000 ms 总时限内等到完整的健康报告。 |
+| PTY / OSC 52 | 通过直连和 tmux 检查复制字节、缓存粘贴、零读取查询、窗口缩放，以及终端提示框输入、回调和焦点恢复。另行记录真实 SSH 传输。 |
 | 实际 LSP / 外部前端 | `v0.1` 尚不支持。后续分别记录真实服务端和外部工具的测试结果。 |
 
 在同一变更中同步更新 `README`、`docs/PRD`、`docs/ROADMAP`、`CONTRIBUTING` 及其 `.zh-CN.md` 对应文档。保持章节顺序、稳定锚点、数字、插件名称和里程碑一致。检查全部相对链接和片段。使用 UTF-8，保留末尾换行，避免多余空白。使用通用示例和占位路径。

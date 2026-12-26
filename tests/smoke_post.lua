@@ -3,13 +3,10 @@ local mode = assert(vim.env.AZALEA_SMOKE_MODE)
 local marker = assert(vim.env.AZALEA_SMOKE_MARKER)
 
 local function check_health()
-  local started = vim.uv.hrtime()
-  vim.cmd("silent checkhealth azalea")
-  local elapsed = (vim.uv.hrtime() - started) / 1e6
-  assert(elapsed <= 5000, "checkhealth exceeded 5000ms: " .. elapsed)
-  local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
-  local verify_ui = dofile(vim.fs.dirname(vim.env.AZALEA_SMOKE_POST) .. "/base_ui_health.lua")
-  verify_ui(lines)
+  local tests = vim.fs.dirname(vim.env.AZALEA_SMOKE_POST) .. "/"
+  local health_report = dofile(tests .. "health_report.lua")
+  local verify_ui = dofile(tests .. "base_ui_health.lua")
+  verify_ui(health_report())
 end
 
 local function verify()

@@ -21,7 +21,7 @@ The repository contains the unreleased Azalea `v0.1` implementation. It includes
 
 ### REQ-CORE-01
 
-The API floor is **Neovim >= 0.12.0** and the reference version is **0.12.6**. Advance the reference as the latest stable release becomes jointly supported by the curated plugins. Official Linux x86-64 prebuilt Neovim requires `GLIBC_2.34`. Probe the selected Neovim executable first; if the probe fails on an older-glibc Linux server (e.g., glibc 2.32), document and support building a supported Neovim version from source. Note that `lazy.nvim`'s default partial-clone path requires Git >= 2.19, so `install.sh` uses a compatible Git checkout path on older Git hosts.
+The API floor is **Neovim >= 0.12.0** and the reference version is **0.12.6**. Test **0.13.0** for compatibility. Advance the reference when the curated plugins jointly support the new version. Official Linux x86-64 prebuilt Neovim requires `GLIBC_2.34`. Probe the selected Neovim executable first; if the probe fails on an older-glibc Linux server (e.g., glibc 2.32), document and support building a supported Neovim version from source. Note that `lazy.nvim`'s default partial-clone path requires Git >= 2.19, so `install.sh` uses a compatible Git checkout path on older Git hosts.
 
 | Native capability | Default or explicit action |
 | --- | --- |
@@ -68,8 +68,8 @@ Set `install.missing = false` and `checker.enabled = false` in `lazy.nvim`. Ordi
 
 | Component | Responsibility |
 | --- | --- |
-| `poryatlas/devon.nvim` windows and actions | [Devon `v0.1.0`](https://github.com/poryatlas/devon.nvim/releases/tag/v0.1.0) requires Neovim `>= 0.12.0` and has no third-party runtime dependencies. It owns native `popup`, `split`, responsive `layout`, and action-driven `help`. Buffer-local `g?` opens help in console buffers and preserves native reverse search `?`. |
-| Devon data views and controls | `tree` preserves expansion and selection by stable backend ID. `table` uses stable row IDs, display-cell layout, and UTF-8 byte-range extmarks. `log` batches bounded streaming output and preserves the reader's viewport. Native buffers support `/` search, internal `yy`, and explicit `"+y` OSC 52 copying. `devon.yank` copies raw values on explicit action. `prompt` uses `filetype = "devon_prompt"`, dispatches filter changes outside textlock (`E565`), and reads the current buffer on submit to preserve fast input. `confirm` preselects Cancel. Both return a handle synchronously. Calling `handle:cancel()` delivers `done(nil)` for a prompt or `done(false)` for a confirmation exactly once. |
+| `poryatlas/devon.nvim` windows and actions | [Devon `v0.2.1`](https://github.com/poryatlas/devon.nvim/releases/tag/v0.2.1) requires Neovim `>= 0.12.0` and has no third-party runtime dependencies. It owns native `popup`, `split`, responsive `layout`, and action-driven `help`. Buffer-local `g?` opens help in console buffers and preserves native reverse search `?`. |
+| Devon data views and controls | `tree` preserves expansion and selection by stable backend ID. `table` uses stable row IDs, display-cell layout, and UTF-8 byte-range extmarks. `log` batches bounded streaming output and preserves the reader's viewport. Native buffers support `/` search, internal `yy`, and explicit `"+y` OSC 52 copying. `devon.yank` copies raw values on explicit action. `prompt` uses `filetype = "devon_prompt"`, dispatches filter changes outside textlock (`E565`), and reads the current buffer on submit to preserve fast input. `confirm` preselects Cancel. Both return a handle synchronously. A prompt opened from Terminal mode (`t`) accepts continuous typing in Insert mode (`i`). Submit and Escape each complete once and return to the original terminal window and buffer in Terminal-Normal mode (`nt`). Calling `handle:cancel()` delivers `done(nil)` for a prompt or `done(false)` for a confirmation exactly once. |
 | Global `vim.ui.input` and `vim.ui.select` | Use Core `mini.input` for the global floating `vim.ui.input` prompt (waiting for user submission while keeping editor events and background subprocess log streaming responsive). Register Core `fzf-lua` with `{ no_hide = true }` so Escape delivers `(nil, nil)` exactly once. Both adapters add zero repositories. |
 | Notifications and progress | Devon delegates one-shot messages to the configured notification renderer and tracks concurrent keyed progress. The most recently updated item appears in a single `mini.statusline` segment with a count of other active items. The segment displays LSP and tool-action progress and escapes literal `%`. `mini.statusline.section_lsp()` reports only the attached client count. Opt-in `mini.notify` is compact and borderless with `lsp_progress.enable = false` to avoid token collisions across same-name clients. |
 
@@ -79,7 +79,7 @@ Leave global `vim.o.winborder` unset at `""`. The locked `folke/lazy.nvim` `v11.
 
 Expose the host bridge through `lua/azalea/ui/init.lua` and keep the theme configuration in `lua/azalea/ui/theme.lua`.
 
-Host setup and `:checkhealth azalea` share one compatibility check. Require `devon.api_level >= 1` and query `devon.has(...)` for `layout`, `tree`, `table`, `log`, `prompt`, `confirm`, `actions`, `status`, and `buf`. The feature keys for `devon.help` and `devon.yank` are `actions` and `buf`, respectively. Clients calling `popup` or `split` directly also check `win`.
+The [pinned Devon release](V0.1_RELEASE.md#devon) exposes API level 2. Host setup and `:checkhealth azalea` share one compatibility check. Require `devon.api_level >= 1` and query `devon.has(...)` for `layout`, `tree`, `table`, `log`, `prompt`, `confirm`, `actions`, `status`, and `buf`. The feature keys for `devon.help` and `devon.yank` are `actions` and `buf`, respectively. Clients calling `popup` or `split` directly also check `win`.
 
 | Interface | Contract |
 | --- | --- |
@@ -108,7 +108,7 @@ All Core repositories are enabled by default, with conditional loading for their
 | --- | --- | --- |
 | 1 | `folke/lazy.nvim` | Standalone plugin manager with `install.missing = false` and `checker.enabled = false`. |
 | 2 | `nvim-mini/mini.nvim` | 5 Core modules. `mini.surround` uses `gs`. `mini.statusline` adds a single-line LSP and action progress segment. `mini.icons` defaults to `style = "ascii"` with opt-in `"glyph"`. `mini.bufremove` uses `<leader>bd`. `mini.input` provides floating `vim.ui.input`. |
-| 3 | `poryatlas/devon.nvim` | `v0.1.0` supplies native windows, layouts, keyboard help, trees, tables, streaming logs, live filters, confirmation, explicit copying, and shared progress. See the [Base UI contract](#base-ui) and [toolkit design](UI_TOOLKIT_DESIGN.md). |
+| 3 | `poryatlas/devon.nvim` | `v0.2.1` supplies native windows, layouts, keyboard help, trees, tables, streaming logs, live filters, confirmation, explicit copying, and shared progress. See the [Base UI contract](#base-ui) and [toolkit design](UI_TOOLKIT_DESIGN.md). |
 | 4 | `folke/which-key.nvim` | Manual key discovery on `<leader>?` with `triggers = {}`. |
 | 5 | `catppuccin/nvim` | Default RGB dark scheme `catppuccin-mocha`. Apply after confirmed truecolor through `VimEnter` or `OptionSet termguicolors`, with native `default` as fallback. Stay enabled when `colorscheme` is unset or selects any `catppuccin*` flavor (`catppuccin`, `catppuccin-mocha`, `catppuccin-macchiato`, `catppuccin-frappe`, `catppuccin-latte`), and set `enabled = false` automatically only when `local.lua` selects a non-Catppuccin scheme. |
 | 6 | `folke/flash.nvim` | Normal-mode jump labels on `<leader>j` only. Set `modes.char.enabled = false` and `modes.search.enabled = false`. Load on invocation. |
@@ -286,7 +286,7 @@ Use the nearest ancestor `.git` marker for repository cwd, including linked work
 
 | Verification tier | Required evidence |
 | --- | --- |
-| Offline headless | Isolated smoke and contract checks on Neovim `0.12.0` and `0.12.6` for startup with networking blocked, installer backup and restore, locked plugin SHAs and loading, parser/query runtime, UI, and catalog boundaries. |
+| Offline headless | Isolated smoke and contract checks on Neovim `0.12.0`, `0.12.6` and `0.13.0` for startup with networking blocked, installer backup and restore, locked plugin SHAs and loading, parser/query runtime, UI, and catalog boundaries. Allow up to 5,000 ms from invoking `:checkhealth azalea` to reading the completed report, including asynchronous rendering. |
 | PTY / OSC 52 | Keyboard-only behavior, outgoing copy bytes, session-cached paste, and query behavior in direct SSH and tmux scenarios. |
 | Live LSP / external frontend | Real servers, formatters, and explicitly activated external tools on representative projects and qualified platforms. Record any authenticated scenario separately. |
 

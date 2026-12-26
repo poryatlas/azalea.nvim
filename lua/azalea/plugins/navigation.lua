@@ -2,6 +2,30 @@ local spec = require("azalea.lazy").spec
 local root = require("azalea.core.root")
 local tools = require("azalea.core.toolchains")
 
+-- Flash v2.1.0 reads private search_match_lines/endcol symbols removed
+-- in Neovim 0.13. Keep its cross-window search and wrap logic. A plain
+-- function matcher would restrict :find() to the visible candidates.
+local flash_matcher = setmetatable({}, {
+  __call = function(_, win, state)
+    local search = require("flash.search").new(win, state)
+    local Pos = require("flash.search.pos")
+    -- Override only this jump's matcher. searchpos() leaves the cursor at
+    -- the start, so a nonmoving search can get the inclusive UTF-8 end.
+    function search:_next(flags)
+      local pattern = self.state.pattern.search
+      local ok, first = pcall(vim.fn.searchpos, pattern, flags or "")
+      if not ok or first[1] == 0 then
+        return
+      end
+      local last = vim.fn.searchpos(pattern, "cnezW", first[1])
+      if last[1] ~= 0 then
+        return { win = self.win, pos = Pos({ first[1], first[2] - 1 }), end_pos = Pos({ last[1], last[2] - 1 }) }
+      end
+    end
+    return search
+  end,
+})
+
 local function resolve(name, dir)
   local tool = tools.resolve(name, { root = dir })
   if tool.status == "ok" then
@@ -203,7 +227,7 @@ return {
       {
         "<leader>j",
         function()
-          require("flash").jump()
+          require("flash").jump({ matcher = vim.fn.has("nvim-0.13") == 1 and flash_matcher or nil })
         end,
         mode = "n",
         desc = "Jump to visible text",
