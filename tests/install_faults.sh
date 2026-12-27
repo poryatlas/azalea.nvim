@@ -99,6 +99,39 @@ for sha in "$fault_before" "$fault_pin"; do
   grep -F "$sha" "$case_dir/out" >/dev/null || fail "missing SHA in mismatch diagnostic"
 done
 
+# A profile can select a subset, never a replacement commit. A marker write
+# error must also exit instead of leaving the headless editor running.
+for drift in selection marker; do
+  fault_case
+  export drift fault_nvim="$NVIM_BIN" AZALEA_FAULT_MARK="$case_dir/drift"
+  cat >"$case_dir/nvim" <<'SH'
+#!/bin/sh
+set -eu
+if [ "$drift" = marker ] && [ "${AZALEA_PASS:-}" = exact ]; then
+    mkdir "$AZALEA_MARKER"
+    touch "$AZALEA_FAULT_MARK"
+    exec timeout -k 2 30 "$fault_nvim" "$@"
+fi
+"$fault_nvim" "$@"
+if [ "$drift" = selection ]; then
+    for arg do
+        case "$arg" in
+            */tools.lua)
+                sed -i "1s/[0-9a-f]\{40\}/$fault_pin/" "$TMPDIR/pins"
+                touch "$AZALEA_FAULT_MARK" ;;
+        esac
+    done
+fi
+SH
+  chmod +x "$case_dir/nvim"
+  fault_expect 3 --install --nvim "$case_dir/nvim"
+  test -f "$AZALEA_FAULT_MARK" || fail "missed $drift failure"
+  case "$drift" in
+    selection) grep -F 'differs from shipped pins' "$case_dir/out" >/dev/null || fail 'accepted changed selection' ;;
+    marker) grep -F 'Cannot write verification marker' "$case_dir/out" >/dev/null || fail 'unhandled marker failure' ;;
+  esac
+done
+
 # A successful VimEnter is not permission to publish a changed stage.
 for drift in lock head plugin pins; do
   fault_case

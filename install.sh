@@ -185,9 +185,10 @@ for _, p in ipairs(manifest) do
 end
 assert(core == 16 and optional == 12, "Expected 16 Core and 12 Tier-2 components")
 LUA
-  editor --headless -u NONE -i NONE --noplugin -l "$work/read.lua" "$source" >"$work/pins" ||
+  editor --headless -u NONE -i NONE --noplugin -l "$work/read.lua" "$source" >"$work/all-pins" ||
     die 3 "Invalid manifest or lazy-lock.json in $source"
-  [ "$(wc -l <"$work/pins")" -eq 28 ] || die 3 "Incomplete manifest"
+  [ "$(wc -l <"$work/all-pins")" -eq 28 ] || die 3 "Incomplete manifest"
+  sha256sum -- "$work/all-pins" >>"$work/metadata" || die 3 "Cannot record manifest"
   sha256sum --status -c "$work/metadata" || die 3 "Source changed while reading pins"
 }
 
@@ -216,7 +217,7 @@ acquire() {
         lock_paths "$decoded"
       done <"$backup/manifest.tsv"
     else
-      while read -r name rest; do lock_paths "$plugins/$name"; done <"$work/pins"
+      while read -r name rest; do lock_paths "$plugins/$name"; done <"$work/all-pins"
     fi
   } >"$work/targets"
   awk -F '\t' '{if(a[$1]!="x")a[$1]=$2; if($2=="s")s[$1]=1}
@@ -356,7 +357,7 @@ for i, p in ipairs(require("azalea.plugin_manifest")) do
     selected[#selected + 1] = pins[i]
   end
 end
-assert(vim.fn.writefile(selected, arg[3]) == 0)
+assert(vim.fn.writefile(selected, arg[4]) == 0)
 local tools = require("azalea.core.toolchains")
 local failures = {}
 for _, name in ipairs({ "fzf", "rg", "fd" }) do
@@ -382,11 +383,16 @@ for _, tool in ipairs({ tools.cpp(), tools.resolve("clang_format") }) do
 end
 assert(#failures == 0, table.concat(failures, "\n"))
 LUA
-  editor --headless -u NONE -i NONE --noplugin -l "$work/tools.lua" "$source" "$work/profile" "$work/pins" ||
+  editor --headless -u NONE -i NONE --noplugin -l "$work/tools.lua" "$source" "$work/profile" "$work/all-pins" "$work/pins" ||
     die 2 "Check host toolchains for fzf, rg and fd"
+  # The profile may select rows, but cannot change their repositories or SHAs.
+  pin_digest=$(digest <"$work/pins") || die 3 "Cannot record plugin selection"
+  sha256sum --status -c "$work/metadata" &&
+    awk -F '\t' 'NR==FNR {pin[$1]=$0; next} seen[$1]++ || pin[$1]!=$0 {exit 1}' \
+      "$work/all-pins" "$work/pins" || die 3 "Plugin selection differs from shipped pins"
   pin_count=$(wc -l <"$work/pins")
   [ "$pin_count" -ge 16 ] && [ "$pin_count" -le 28 ] || die 3 "Invalid plugin selection"
-  pin_digest=$(digest <"$work/pins") || die 3 "Cannot record plugin selection"
+  check_selection 3
   echo "Project overrides apply per project inside Neovim."
 }
 check_selection() {
@@ -504,7 +510,9 @@ vim.api.nvim_create_autocmd("VimEnter", {
           vim.cmd("cquit 1")
           return
         end
-        if vim.fn.writefile({ "ok" }, vim.env.AZALEA_MARKER) ~= 0 then
+        local written, result = pcall(vim.fn.writefile, { "ok" }, vim.env.AZALEA_MARKER)
+        if not written or result ~= 0 then
+          io.stderr:write("Cannot write verification marker: ", tostring(result), "\n")
           vim.cmd("cquit 1")
           return
         end

@@ -33,9 +33,12 @@ end
 -- Installer only. The clean pass exercises Core even if a local theme disables
 -- Catppuccin. The exact pass must reproduce the selection from the locked profile.
 function M.verify(pins, pass)
+  local lock = vim.json.decode(table.concat(vim.fn.readfile(vim.fn.stdpath("config") .. "/lazy-lock.json"), "\n"))
   local expected = {}
   for _, row in ipairs(vim.fn.readfile(pins)) do
-    expected[row:match("^[^\t]+")] = true
+    local name, repo, sha = row:match("^([^\t]+)\t([^\t]+)\t(%x+)$")
+    assert(name and plugins[name].repo == repo and lock[name].commit == sha, "Selection differs from shipped lock")
+    expected[name] = true
   end
   for _, p in ipairs(manifest) do
     if pass == "exact" then
