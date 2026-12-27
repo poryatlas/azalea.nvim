@@ -10,7 +10,7 @@
 
 `poryatlas/azalea.nvim` 得名于城都地区的桧皮镇（Azalea Town），使用[呆呆兽之井图标](../assets/icon.png)。项目采用 [MIT 许可证](../LICENSE)，版权为 Copyright 2026 Pory Atlas。
 
-Azalea [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) 提供可恢复的安装脚本、原生编辑器、9 个锁定的 Core 仓库、Base UI 和 `:checkhealth azalea`。[路线图](ROADMAP.zh-CN.md)列出了后续计划，包括 `v0.2` 的语言与 Git 工作流，以及 `v0.3` 的外部工具安装。
+Azalea [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) 提供可恢复的安装脚本、原生编辑器、9 个锁定的 Core 仓库、Base UI 和 `:checkhealth azalea`。本分支的 `v0.2` 开发版引入 C/C++、Git 和全部 Tier-2 可选功能，Core 仓库增至 16 个。[路线图](ROADMAP.zh-CN.md)将外部工具安装安排在 `v0.3`。
 
 1. **原生优先的 Neovim 配置。** 基于 Neovim 0.12+ 和独立的 `folke/lazy.nvim` 从零构建，不继承第三方发行套件。多语言编辑以 C/C++ 为先，提供纯键盘 SSH 操作、显式格式化和工具链绑定、流畅的大文件阅读，以及位于 `lua/azalea/ui/` 的精简 Base UI 宿主桥接层。
 2. **Neovim 前端工具管理。** 使用 POSIX `install.sh` 和解耦的按需启用目录，支持独立插件、原生终端 TUI 和单体仓库客户端。领域逻辑与凭据由外部工具负责。通过 `:checkhealth azalea` 提供有超时限制的被动探测。
@@ -48,7 +48,7 @@ API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。另在 *
 | `sh install.sh --restore <id>` | 验证备份记录，将记录中的托管 XDG 配置与插件数据目标恢复为原先状态，同时保留实时 XDG 状态与缓存目录。 |
 | `sh install.sh --tools <id>` | 计划在 `v0.3` 提供。显式安装指定目录工具。在插件管理器的数据目录之外管理后端二进制和固定提交的外部检出目录。 |
 
-使用符号链接安装时，先运行 `sh install.sh --check --symlink` 检查检出目录中的配置。离线安装时，通过 `--plugin-cache <dir>` 指定[验证指南](../specs/001-v01-foundation/quickstart.md)中所述的 9 个裸仓库镜像所在目录。
+使用符号链接安装时，先运行 `sh install.sh --check --symlink` 检查检出目录中的配置。离线安装时，通过 `--plugin-cache <dir>` 指定 16 个 Core 及已选 Tier-2 仓库的裸镜像目录。[完整验收](../specs/002-v02-editor/quickstart.md)使用 28 个镜像。
 
 解析生效的 XDG 路径，例如默认配置目录 `~/.config/nvim`。暂存与验证使用隔离的 XDG 根目录。带时间戳的备份存放在仓库检出目录之外（默认 `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`）。记录受影响路径原本是缺失、目录、普通文件还是符号链接（包括悬空链接），使恢复操作可以还原原来的布局，包括移除安装新增的路径。验证所有恢复目标，保留无关的 XDG 条目。暂存或验证失败时保留当前安装。部署失败时必须保留带时间戳的备份以供恢复。
 
@@ -151,6 +151,8 @@ Core 仓库默认全部启用，具体加载条件由各自职责与本地覆盖
 | 11 | `esmuellert/codediff.nvim` | `v4.x` 显式增强 diff，移除 `nui.nvim` 依赖后使用原生界面。设置 `VSCODE_DIFF_NO_AUTO_INSTALL=1` 与 `CODEDIFF_WATCHER_NO_AUTO_INSTALL=1`，并预检 `libgomp.so.1`。 |
 | 12 | `mason-org/mason.nvim` | 设置 `PATH = "skip"`，仅在 glibc 兼容的主机上手动执行 `:Mason`，不包含任何自动安装集成。 |
 
+在所用配置的 `features` 中启用开关。新仓库需按原模式重装，关闭开关后原有检出可保留在磁盘上。用 `:TSContext toggle`、`:RenderMarkdown buf_toggle` 和 `:AerialToggle` 控制各视图。用 `:ClangdAST` 查看 clangd 的语法树。仅在没有已附加 LSP 的 Shell 缓冲区中显式运行 `:AzaleaLint`，它调用 `shellcheck`。Blink `v1.10.2` 使用 Lua 匹配器。CodeDiff `v4.2.2` 需在确认依赖后手动构建引擎或显式运行 `:CodeDiff install` 并重启。Mason 只通过 `:Mason` 手动使用。
+
 <a name="tier-3"></a>
 
 #### Tier 3 — 外部 Neovim 前端工具目录（4 个仓库）
@@ -176,11 +178,12 @@ Core 仓库默认全部启用，具体加载条件由各自职责与本地覆盖
 | --- | --- |
 | `colorscheme` | 默认未设置（确认真彩色终端后默认使用 `catppuccin-mocha`）。选择任意 `catppuccin*` 变体时保持 Core 的 Catppuccin 插件启用并遵守真彩色门控；选择非 Catppuccin 配色时禁用 Core 的 Catppuccin 插件规格并应用指定配色。 |
 | `icon_style` | 默认 `"ascii"`，可显式选择 `"glyph"`。 |
-| `autoformat` | 默认 `false`。`v0.1` 只校验并保存该值，不注册保存钩子。`v0.2` 起可显式启用保存时格式化。 |
+| `autoformat` | 默认 `false`。仅显式启用后，才在保存普通可写 C/C++ 文件前格式化。跳过大文件和纯文本阅读。 |
 | `largefile` | 可选阈值表 `{ max_bytes = 1048576, max_lines = 25000 }`（1 MiB 或 25,000 行，含边界），控制自动大文件阅读分级。 |
-| `features.*` | 布尔开关，默认均为 `false`，`v0.1` 中仅 `features.osc52_bidirectional` 生效。Tier-2 开关从 `v0.2` 起生效。 |
+| `features.*` | 默认均为 `false`。分别启用 12 个仓库、4 个同仓模块以及独立的 `osc52_bidirectional`。 |
 | `tools.*` | 按目录 ID 设置的布尔开关，默认均为 `false`。参考 ID 为 `octo`、`leetcode` 和 `lazygit`。从 `v0.3` 起，启用后工具入口在安装完成时可用。 |
 | `toolchains` | 可选的已声明主机可执行文件路径映射（如 `clangd`、`clang_format`、`fzf`、`rg`、`fd`、`gh`），直接传给调用方而不修改全局 `PATH`。 |
+| `managed` | 默认空表。按工具名声明本地托管产物，需提供绝对路径 `path`、`platform`（如 `Linux-x86_64`）、最低 `glibc`（如 `2.34`）和来自可信来源的 64 位十六进制 `sha256`。验证失败会停用该绑定。 |
 | `projects` | 可选的受信任项目覆盖映射（按项目根路径索引，加载时展开并规范化），使用 `toolchains = { ... }` 配置普通 CLI 可执行文件（如 `rg`、`fd`、`fzf`、`git`、`clang_format`），并使用结构化条目配置语言服务端，例如 `cpp_lsp = { server = "ccls", cmd = "/usr/bin/ccls", args = { "-v=-2" } }`。 |
 
 ```lua
@@ -221,6 +224,14 @@ return {
     -- clang_format = "/usr/bin/clang-format",
     -- gh = "/usr/bin/gh",
   },
+  managed = {
+    -- clang_format = {
+    --   path = "/path/to/clang-format",
+    --   platform = "Linux-x86_64",
+    --   glibc = "2.34",
+    --   sha256 = "<trusted 64-digit hexadecimal digest>",
+    -- },
+  },
   projects = {
     -- ["~/src/example-cpp"] = {
     --   toolchains = { rg = "/usr/bin/rg" },
@@ -244,7 +255,9 @@ return {
 
 ### REQ-TOOL-01
 
-按信任的项目覆盖、已声明的主机可执行文件、已验证的托管产物的顺序解析工具；当上述高层均未配置或未安装时，回落到只读主机 `PATH` 发现（任意显式项目或主机绑定损坏时立即中止，绝不静默回落）。将选定的可执行文件和参数直接传给调用方，把环境变更限制在子进程内。保持编辑器的全局 `PATH`。通过 `:checkhealth azalea` 报告缺失或不兼容的命令以及版本或路径漂移。托管二进制在使用前通过平台、ABI 和摘要检查。`v0.1` 暂未提供托管二进制。
+依次检查受信任的项目覆盖、已声明的主机可执行文件和已验证的托管产物。仅在三者均未设置时，只读查找主机 `PATH`。任意一级显式绑定损坏时立即停止解析。将选定的可执行文件和参数直接传给调用方，把环境变更限制在子进程内。保持编辑器的全局 `PATH`。通过 `:checkhealth azalea` 报告缺失或不兼容的命令以及版本或路径漂移。托管二进制在使用前通过平台、ABI 和摘要检查。`v0.2` 仅接受用户事先准备并在受信任配置中声明的产物。不会自动信任 Mason 安装的程序。
+
+托管工具校验通过 LuaJIT FFI 读取主机 glibc 版本，用系统 GNU `sha256sum` 比对可执行文件。平台和最低 glibc 要求取自受信任的本地声明。动态库依赖需另行确认。
 
 ### REQ-TOOL-02
 

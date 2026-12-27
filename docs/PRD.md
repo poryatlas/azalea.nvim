@@ -10,7 +10,7 @@
 
 `poryatlas/azalea.nvim` takes its name from Azalea Town in Johto. The [icon depicts Slowpoke Well](../assets/icon.png). The project uses the [MIT License](../LICENSE), Copyright 2026 Pory Atlas.
 
-Azalea [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) includes the reversible installer, native editor, 9 locked Core repositories, Base UI and `:checkhealth azalea`. The [roadmap](ROADMAP.md) separates this foundation from the language and Git workflows planned for `v0.2` and external tool provisioning planned for `v0.3`.
+Azalea [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) includes the reversible installer, native editor, 9 locked Core repositories, Base UI and `:checkhealth azalea`. The unreleased `v0.2` on this branch adds C/C++, Git and all Tier-2 options, bringing the Core count to 16. The [roadmap](ROADMAP.md) assigns external tool provisioning to `v0.3`.
 
 1. **Native-first Neovim configuration.** Build from scratch on Neovim 0.12+ and standalone `folke/lazy.nvim`, with zero inheritance from third-party distributions. Prioritize C/C++ in a multi-language editor with keyboard-only SSH, explicit formatting and toolchain bindings, responsive large-file reading, and a thin Base UI host bridge in `lua/azalea/ui/`.
 2. **Neovim-frontend tool management.** Use the POSIX `install.sh` and a decoupled, opt-in catalog for standalone plugins, native-terminal TUIs, and monorepo clients. External tools own their domain logic and credentials. Provide passive, time-bounded probes through `:checkhealth azalea`.
@@ -48,7 +48,7 @@ The API floor is **Neovim >= 0.12.0** and the reference version is **0.12.6**. T
 | `sh install.sh --restore <id>` | Validate the backup record and restore the recorded managed XDG config and plugin data destinations to their prior state while preserving live XDG state and cache. |
 | `sh install.sh --tools <id>` | Planned for `v0.3`. Explicitly provision the selected catalog tool. Manage backend binaries and pinned external checkouts outside the plugin manager's data directory. |
 
-For a symlink install, run `sh install.sh --check --symlink` first to validate the checkout profile. For offline installation, pass `--plugin-cache <dir>` with the 9 bare mirrors described in the [validation guide](../specs/001-v01-foundation/quickstart.md).
+For a symlink install, run `sh install.sh --check --symlink` first to validate the checkout profile. For offline installation, pass `--plugin-cache <dir>` with bare mirrors for 16 Core repositories and any selected Tier-2 repositories. [Full validation](../specs/002-v02-editor/quickstart.md) uses all 28 mirrors.
 
 Resolve the effective XDG paths, such as `~/.config/nvim` for the default config location. Stage and verify with isolated XDG roots. Store timestamped backups outside the repository checkout (default `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`). Record whether each affected path was absent, a directory, a regular file, or a symlink (including a dangling link) so restore can recover the prior layout, including removing paths the installation created. Validate all restore destinations and preserve unrelated XDG entries. A staging or verification failure leaves the current installation intact. A failed publication must leave the timestamped backup available for recovery.
 
@@ -151,6 +151,8 @@ All are disabled by default and enabled through `features.*` in `lua/azalea/loca
 | 11 | `esmuellert/codediff.nvim` | `v4.x` explicit enhanced diff with native UI following removal of the `nui.nvim` dependency. Set `VSCODE_DIFF_NO_AUTO_INSTALL=1` and `CODEDIFF_WATCHER_NO_AUTO_INSTALL=1` and precheck `libgomp.so.1`. |
 | 12 | `mason-org/mason.nvim` | `PATH = "skip"`, manual `:Mason` provisioning on compatible glibc hosts only, with automatic installer integrations omitted. |
 
+Enable switches under `features` in the active profile. Reinstall in the original mode for new repositories. Disabled checkouts can remain on disk. Toggle views with `:TSContext toggle`, `:RenderMarkdown buf_toggle` and `:AerialToggle`. Use `:ClangdAST` to inspect clangd's syntax tree. Run `:AzaleaLint` explicitly for `shellcheck` in a shell buffer without an attached LSP. Blink `v1.10.2` uses the Lua matcher. For CodeDiff `v4.2.2`, check prerequisites, then build the engine manually or explicitly run `:CodeDiff install` and restart. Use Mason manually through `:Mason`.
+
 <a name="tier-3"></a>
 
 #### Tier 3 — External Neovim-Frontend Tool Catalog (4 repositories)
@@ -176,11 +178,12 @@ Load optional overrides from gitignored `lua/azalea/local.lua`. Core supplies th
 | --- | --- |
 | `colorscheme` | Unset by default (defaults to `catppuccin-mocha` on confirmed RGB terminals). Selecting any `catppuccin*` flavor keeps the Core Catppuccin provider enabled under the truecolor gate; selecting a non-Catppuccin scheme disables the Core Catppuccin spec and applies the override. |
 | `icon_style` | `"ascii"` by default. Choose `"glyph"` explicitly. |
-| `autoformat` | Defaults to `false`. `v0.1` validates and stores this value without registering a save hook. Opt-in formatting starts in `v0.2`. |
+| `autoformat` | Defaults to `false`. Opt in to format ordinary writable C/C++ files before saving. Skip large and plain reads. |
 | `largefile` | Optional threshold table `{ max_bytes = 1048576, max_lines = 25000 }` (1 MiB or 25,000 lines, inclusive) for the automatic large-file reading tier. |
-| `features.*` | Boolean switches, all `false` by default. Only `features.osc52_bidirectional` is active in `v0.1`. Tier-2 switches take effect in `v0.2`. |
+| `features.*` | Defaults to `false` for each of 12 repositories, 4 shared modules and the independent `osc52_bidirectional` switch. |
 | `tools.*` | Boolean switches keyed by catalog ID, all `false` by default. Reference IDs are `octo`, `leetcode`, and `lazygit`. From `v0.3`, enabling a tool makes its entry point available after provisioning. |
 | `toolchains` | Optional map of declared host executable paths (e.g., `clangd`, `clang_format`, `fzf`, `rg`, `fd`, `gh`) passed directly to consumers without mutating global `PATH`. |
+| `managed` | Empty by default. For each local managed tool declare an absolute `path`, `platform` (such as `Linux-x86_64`), minimum `glibc` (such as `2.34`) and a trusted 64-digit hexadecimal `sha256`. Verification failure blocks the binding. |
 | `projects` | Optional map keyed by trusted project root paths (expanded and canonicalized on load) for project-specific tool bindings, using `toolchains = { ... }` for plain CLI executables (such as `rg`, `fd`, `fzf`, `git`, `clang_format`) and structured entries such as `cpp_lsp = { server = "ccls", cmd = "/usr/bin/ccls", args = { "-v=-2" } }`. |
 
 ```lua
@@ -221,6 +224,14 @@ return {
     -- clang_format = "/usr/bin/clang-format",
     -- gh = "/usr/bin/gh",
   },
+  managed = {
+    -- clang_format = {
+    --   path = "/path/to/clang-format",
+    --   platform = "Linux-x86_64",
+    --   glibc = "2.34",
+    --   sha256 = "<trusted 64-digit hexadecimal digest>",
+    -- },
+  },
   projects = {
     -- ["~/src/example-cpp"] = {
     --   toolchains = { rg = "/usr/bin/rg" },
@@ -244,7 +255,9 @@ return {
 
 ### REQ-TOOL-01
 
-Resolve executables from a trusted project override, then a declared host executable, then a verified managed artifact, and finally read-only host `PATH` discovery when higher tiers are unset or unprovisioned (halting immediately on any broken explicit project or host binding without silent fallback). Pass the selected executable and arguments directly to the consumer, and scope any environment changes to the subprocess. Keep the editor's global `PATH` intact. Report missing or incompatible commands and drift through `:checkhealth azalea`. Verify managed binaries by platform, ABI, and digest before use. The managed tier is unprovisioned in `v0.1`.
+Check the trusted project override, then the declared host executable, then the verified managed artifact. Use read-only host `PATH` discovery only when all three are unset. A broken explicit binding at any level stops resolution. Pass the selected executable and arguments directly to the consumer, and scope any environment changes to the subprocess. Keep the editor's global `PATH` intact. Report missing or incompatible commands and drift through `:checkhealth azalea`. Verify managed binaries by platform, ABI, and digest before use. In `v0.2`, users prepare artifacts separately and declare them in a trusted profile. Mason installations do not gain trust automatically.
+
+Managed tool verification reads the host glibc version through LuaJIT FFI and checks the executable with the system GNU `sha256sum`. Platform and minimum glibc requirements come from the trusted local record. Check additional shared library dependencies separately.
 
 ### REQ-TOOL-02
 
@@ -264,7 +277,7 @@ A standalone client uses its repository root. A monorepo client uses a relative 
 
 ### REQ-FE-02
 
-Launch frontends and terminal tools on explicit activation using the resolved backend and bounded subprocess execution for probes. Startup and `:checkhealth azalea` start zero daemons. Report a missing, incompatible, or timed-out backend passively. The external tool owns authentication and domain logic. Keep credentials and writable tool state outside editor core, the plugin lock, and shared diagnostics.
+Launch frontends and terminal tools on explicit activation using the resolved backend and bounded subprocess execution for probes. Startup and `:checkhealth azalea` start 0 daemons. Report a missing, incompatible, or timed-out backend passively. The external tool owns authentication and domain logic. Keep credentials and writable tool state outside editor core, the plugin lock, and shared diagnostics.
 
 <a name="operations"></a>
 

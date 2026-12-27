@@ -110,13 +110,15 @@ Keep changes within the [product requirements](docs/PRD.md) and [roadmap](docs/R
 
 ## Verification and Bilingual Documentation
 
-To reproduce the `v0.1.0` tests, use the [tagged commit and lockfile digest](docs/V0.1_RELEASE.md#release-record). Follow the [CI workflow](.github/workflows/ci.yml). From the repository root, run `stylua --check .` with StyLua 2.1.0 and two-space indentation. Run `sh -n` separately on `install.sh`, each `tests/*.sh` script and each POSIX hook. Unit tests need Neovim and Linux network namespaces and can run without plugin mirrors.
+To reproduce the `v0.1.0` tests, use the [tagged commit and lockfile digest](docs/V0.1_RELEASE.md#release-record). For `v0.2`, follow the [CI workflow](.github/workflows/ci.yml). From the repository root, run `stylua --check .` with StyLua 2.1.0 and two-space indentation. Run `sh -n` separately on `install.sh`, each `tests/*.sh` script and each POSIX hook. Unit tests need Neovim and Linux network namespaces and can run without plugin mirrors.
 
 ```sh
 unshare -rn true && sh tests/run.sh --unit
 ```
 
-For full verification, follow the [acceptance guide](specs/001-v01-foundation/quickstart.md). Set `NVIM_0120`, `NVIM_0126` and `NVIM_0130` to absolute paths for Neovim `0.12.0` (minimum), `0.12.6` (reference) and `0.13.0` (compatibility). Export `AZALEA_PLUGIN_CACHE` as an absolute directory outside the checkout containing 9 bare mirrors named `<name>.git`. The installer also reads this variable. For optional online preparation, select a new cache path with an existing parent and run `"$NVIM_0120" --headless -u NONE -i NONE --noplugin -l tests/prepare.lua` separately. The tests isolate `NVIM_APPNAME` and XDG roots and check post-`VimEnter` behavior offline.
+For full verification, follow the [acceptance guide](specs/002-v02-editor/quickstart.md). Set `NVIM_0120`, `NVIM_0126` and `NVIM_0130` to absolute paths for Neovim `0.12.0` (minimum), `0.12.6` (reference) and `0.13.0` (compatibility). Export `AZALEA_PLUGIN_CACHE` as an absolute directory outside the checkout containing 28 bare mirrors named `<name>.git`. The installer also reads this variable. For optional online preparation, select a new cache path with an existing parent and run `"$NVIM_0120" --headless -u NONE -i NONE --noplugin -l tests/prepare.lua` separately. The tests isolate `NVIM_APPNAME` and XDG roots and check post-`VimEnter` behavior offline.
+
+Also export `AZALEA_PARSER_CACHE` as a new absolute directory outside the checkout. With network access run `"$NVIM_0120" --headless -u NONE -i NONE --noplugin -l scripts/parsers.lua --prepare` once. Building parsers requires tar and a C compiler. Live projects need CMake, C/C++ compilers, clangd and clang-format. Install ccls and ShellCheck for the additional scenarios.
 
 ```sh
 (
@@ -124,8 +126,11 @@ For full verification, follow the [acceptance guide](specs/001-v01-foundation/qu
   python3 tests/mirrors.py
   for bin in "$NVIM_0120" "$NVIM_0126" "$NVIM_0130"; do
     NVIM_BIN="$bin" sh tests/run.sh
+    NVIM_BIN="$bin" sh tests/treesitter.sh
     NVIM_BIN="$bin" python3 tests/pty_osc52_spec.py
     NVIM_BIN="$bin" sh tests/smoke.sh startup oil health
+    NVIM_BIN="$bin" sh tests/timing.sh
+    NVIM_BIN="$bin" unshare -rn -- sh tests/live.sh
   done
 )
 ```
@@ -136,7 +141,7 @@ Opt in explicitly to live network or authenticated backend tests. Report command
 | --- | --- |
 | Offline headless | Smoke and contract checks, including staged install and restore, locked plugin loading, navigation, and Base UI. Wait for the complete health buffer within the 5,000 ms budget on all versions. |
 | PTY / OSC 52 | Check copy bytes, cached paste, absence of read queries, resize and terminal prompt input, completion and focus recovery directly and through tmux. Record real SSH transport separately. |
-| Live LSP / external frontend | Unavailable in `v0.1`. Record real servers and external tools separately when supported. |
+| Live LSP / external frontend | Record actual CMake projects, clangd, ccls and clang-format. External frontends are reserved for `v0.3`. |
 
 Update `README`, `docs/PRD`, `docs/ROADMAP`, and `CONTRIBUTING` with their `.zh-CN.md` counterparts in the same change. Align section order, stable anchors, numbers, plugin names, and milestones. Check all relative links and fragments. Keep UTF-8, final newlines, and clean whitespace. Use generic examples and placeholder paths.
 

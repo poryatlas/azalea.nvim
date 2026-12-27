@@ -1,6 +1,6 @@
 # Feature Specification: Azalea v0.2 editor
 
-**Feature Branch** `feat/v0.2-editor` · **Created** 2026-12-27 · **Status** Ready for implementation
+**Feature Branch** `feat/v0.2-editor` · **Created** 2026-12-27 · **Status** Implemented and [verified locally](quickstart.md)
 
 **Input** [v0.2 roadmap](../../docs/ROADMAP.md#v02) and [product requirements](../../docs/PRD.md#plugin-matrix). Preserve the v0.1 editor and reversible installation.
 

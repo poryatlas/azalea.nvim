@@ -12,18 +12,22 @@
 
 `poryatlas/azalea.nvim` 得名于城都地区的桧皮镇（Azalea Town），图标为呆呆兽之井。Azalea.nvim [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) 已面向 Linux x86-64 发布。详见[发布说明与验收结果](docs/V0.1_RELEASE.zh-CN.md)。
 
+本分支提供**尚未发布的 `v0.2`**。下文的 C/C++、Git 和 Tier-2 功能需要安装开发版。
+
 <a name="readme-design"></a>
 
 ## 项目设计
 
-1. **`v0.1` 编辑器。** 基于 Neovim 0.12+ 和独立的 `folke/lazy.nvim`，不继承第三方发行套件。默认采用 `mouse = ""`、SSH 下仅复制的 OSC 52 和 `autoformat = false`，支持大文件阅读。工具绑定保留全局 `PATH`，`:checkhealth azalea` 在限定时间内检查依赖，不启动守护进程。
-2. **后续版本。** `v0.2` 计划引入 C/C++ 智能编辑和 Git 工作流。`v0.3` 计划通过可选的 `tools.*` 目录和 `install.sh --tools <id>` 管理外部工具。凭据和领域逻辑由工具负责。
+1. **`v0.2` 编辑器。** 基于 Neovim 0.12+ 和独立的 `folke/lazy.nvim`，不继承第三方发行套件。默认采用 `mouse = ""`、SSH 下仅复制的 OSC 52 和 `autoformat = false`，支持大文件阅读。工具绑定保留全局 `PATH`，`:checkhealth azalea` 在限定时间内检查依赖，不启动守护进程。
+2. **语言和工具。** 当前支持 C/C++ 智能编辑、Git 工作流和全部 Tier-2 可选功能。`v0.3` 计划通过可选的 `tools.*` 目录和 `install.sh --tools <id>` 管理外部工具。凭据和领域逻辑由工具负责。
 
 <a name="readme-installation"></a>
 
 ## 安装与恢复
 
 请准备 Neovim `>= 0.12.0`、Git `>= 2.17`、`flock`、GNU coreutils、`find`、`awk`、`rg`、`fd` 和 `fzf >= 0.36.0`。在 Neovim 配置和插件目录之外运行以下命令，使用独立的应用名 `azalea`，保留默认的 `nvim` 配置。安装时默认从 GitHub 获取插件，离线安装可指定[本地镜像](CONTRIBUTING.zh-CN.md#contributing-verification)。
+
+**稳定版 `v0.1.0`**
 
 ```sh
 git clone --branch v0.1.0 --single-branch https://github.com/poryatlas/azalea.nvim.git &&
@@ -34,7 +38,18 @@ git clone --branch v0.1.0 --single-branch https://github.com/poryatlas/azalea.nv
   nvim .
 ```
 
-在 Neovim 中运行 `:checkhealth azalea`。按 `<Space>?` 查看键位，按 `<Space>ff` 查找文件，按 `<Space>fg` 搜索文本。在其他终端中使用 `NVIM_APPNAME=azalea nvim .` 启动。
+**开发版 `v0.2`**
+
+在本分支的检出目录根路径运行以下命令。单独使用 `azalea-v02`，可与稳定版并存。
+
+```sh
+export NVIM_APPNAME=azalea-v02 &&
+  sh install.sh --check &&
+  sh install.sh --install &&
+  nvim .
+```
+
+在 Neovim 中运行 `:checkhealth azalea`。按 `<Space>?` 查看键位，按 `<Space>ff` 查找文件，按 `<Space>fg` 搜索文本。在新终端中，使用 `NVIM_APPNAME=azalea nvim .` 启动 `v0.1.0`，使用 `NVIM_APPNAME=azalea-v02 nvim .` 启动 `v0.2`。
 
 | 调用 | 行为 |
 | --- | --- |
@@ -43,7 +58,7 @@ git clone --branch v0.1.0 --single-branch https://github.com/poryatlas/azalea.nv
 | `sh install.sh --install --symlink` | 将配置链接到当前检出目录并使用其中的本地配置。可先运行 `sh install.sh --check --symlink`。 |
 | `sh install.sh --restore <id>` | 使用安装结束时打印的恢复命令，在相同的备份根目录下按 ID 恢复配置和插件。 |
 
-安装脚本按只读的 `lazy-lock.json` 在暂存区验证 9 个仓库的 `HEAD` SHA 和可加载性，再将受影响的 XDG 配置和插件目录备份到仓库之外，默认位于 `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`。安装和恢复均保留现有状态与缓存。日常启动不联网（`install.missing = false`、`checker.enabled = false`）。安装或更新期间严禁执行 `nvim --headless "+Lazy! sync" +qa`。见[安装脚本约定](docs/PRD.zh-CN.md#installer-contract)。
+`v0.2` 安装脚本按只读的 `lazy-lock.json` 在暂存区验证 16 个 Core 仓库和已选 Tier-2 仓库的 `HEAD` SHA 和可加载性，再将受影响的 XDG 配置和插件目录备份到仓库之外，默认位于 `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`。安装和恢复均保留现有状态与缓存。日常启动不联网（`install.missing = false`、`checker.enabled = false`）。安装或更新期间严禁执行 `nvim --headless "+Lazy! sync" +qa`。见[安装脚本约定](docs/PRD.zh-CN.md#installer-contract)。
 
 <a name="readme-platforms"></a>
 
@@ -52,6 +67,40 @@ git clone --branch v0.1.0 --single-branch https://github.com/poryatlas/azalea.nv
 API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。CI 还在 **0.13.0** 上验证兼容性。官方 Linux x86-64 预编译 Neovim 要求 `GLIBC_2.34`。优先探测已选定的 Neovim 可执行文件；若预编译二进制无法在旧版 glibc Linux 服务器（例如 glibc 2.32）上运行，再从源码构建受支持的 Neovim 版本并重新运行 `sh install.sh --check`。`lazy.nvim` 默认的部分克隆路径要求 Git >= 2.19，因此 `install.sh` 在旧版 Git 主机上使用兼容的检出路径。
 
 官方 `tree-sitter-cli` 二进制可能要求 `GLIBC_2.35`–`GLIBC_2.39`，官方 Neovim 不附带 C++ 解析器。单独构建或暂存兼容的解析器和查询，使日常编辑无需 `tree-sitter-cli`。见[工具链需求](docs/PRD.zh-CN.md#toolchains)。
+
+<a name="readme-editor"></a>
+
+## C/C++ 和 Git
+
+安装 `v0.2` 后保持相同的 `NVIM_APPNAME` 和 XDG 环境，在仓库根目录单独运行以下命令。构建需要 Git、tar 和 C 编译器（默认 `cc`）。默认获取锁定的语法源码，也可以使用[离线缓存](specs/002-v02-editor/quickstart.md)。
+
+```sh
+nvim --headless -u NONE -i NONE --noplugin -l scripts/parsers.lua
+```
+
+重启后，C 和 C++ 使用通过 ABI 与查询校验的解析器。用 `af`/`if`、`ac`/`ic`、`aa`/`ia` 选择函数、类和参数，保留原生可视模式 `an`/`in`。更新查询锁后重新构建。构建失败会保留上一代，安装脚本的恢复操作不改动解析器。
+
+准备 `clangd`、`clang-format` 和项目的 `compile_commands.json`。输入时由 Blink 提供补全。用 `<C-n>` 和 `<C-p>` 选择，`<C-y>` 接受，`<C-e>` 取消。按 `<Space>cf` 根据当前文件的 `.clang-format` 显式格式化。默认保存不格式化。缺少工具时运行 `:checkhealth azalea` 检查绑定。用 `:echo stdpath('config')` 找到配置目录，在其 `lua/azalea/local.lua` 中指定源码树外的构建目录和需要的可选功能。
+
+```lua
+return {
+  features = { quicker = true, friendly_snippets = true },
+  toolchains = { clang_format = "/usr/bin/clang-format" },
+  projects = {
+    ["~/src/example"] = {
+      cpp_lsp = {
+        server = "clangd",
+        cmd = "/usr/bin/clangd",
+        args = { "--compile-commands-dir=/path/to/build" },
+      },
+    },
+  },
+}
+```
+
+若使用 ccls，将项目的 `cpp_lsp` 换为 `{ server = "ccls", cmd = "/usr/bin/ccls", args = { "-v=-2" } }`。启用新仓库后，用原安装模式重新运行 `sh install.sh --install`（链接安装加 `--symlink`），再重启。上例启用了增强的快速修复列表和含 `#guard` 的补全片段。[全部开关及手动依赖](docs/PRD.zh-CN.md#tier-2)
+
+用 `]c` 和 `[c` 跳转变更块，按 `<Space>hp` 预览、`<Space>hs` 暂存、`<Space>hr` 重置、`<Space>hb` 查看行归属。大文件和纯文本阅读停用变更标记。使用 `:Git` 查看状态、`:Gclog` 查历史、`:Gdiffsplit HEAD` 打开原生差异视图，或用 `:Git difftool --name-status` 列出变化。
 
 <a name="readme-ui"></a>
 
@@ -65,11 +114,11 @@ Azalea 锁定了 [`poryatlas/devon.nvim` `v0.2.1`](https://github.com/poryatlas/
 
 | 层级 | 独立 Git 仓库数 | 默认状态 |
 | --- | --- | --- |
-| [Core](docs/PRD.zh-CN.md#tier-1) | 16 | `v0.1` 包含 9 个，`v0.2` 计划新增 7 个。 |
+| [Core](docs/PRD.zh-CN.md#tier-1) | 16 | 默认启用。`v0.1` 的 9 个锁定版本保持不变，`v0.2` 新增 7 个。 |
 | [正式支持的可选模块](docs/PRD.zh-CN.md#tier-2) | 12 | 关闭。另有 4 个同仓 `mini.nvim` 模块可按需启用。 |
 | [外部工具目录](docs/PRD.zh-CN.md#tier-3) | 4 | 关闭。原生终端 TUI 和单体仓库打包方式新增 0 个仓库。 |
 
-路线图共包含 **32 个独立 Git 插件仓库**。`v0.1` 中 Tier-2 和 Tier-3 配置尚不生效。Neovim 内置功能、同仓模块、Tree-sitter 解析器产物和外部 CLI 单独记录。在 Git 忽略的 `lua/azalea/local.lua` 中设置 `colorscheme`、`icon_style`、`autoformat`、`largefile`、`features.*`、`tools.*`、`toolchains` 和 `projects`。见[本地配置结构](docs/PRD.zh-CN.md#local-configuration)。
+路线图共包含 **32 个独立 Git 插件仓库**。当前锁定 28 个仓库。Tier-2 按需安装，Tier-3 留给 `v0.3`。Neovim 内置功能、同仓模块、Tree-sitter 解析器产物和外部 CLI 单独记录。在 Git 忽略的 `lua/azalea/local.lua` 中设置 `colorscheme`、`icon_style`、`autoformat`、`largefile`、`features.*`、`tools.*`、`toolchains`、`managed` 和 `projects`。见[本地配置结构](docs/PRD.zh-CN.md#local-configuration)。
 
 <a name="readme-roadmap"></a>
 

@@ -4,7 +4,7 @@
 
 # Azalea.nvim Roadmap
 
-Azalea.nvim [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) was released on 2026-12-27 for Linux x86-64. See the [release record](V0.1_RELEASE.md#release-record) for the tested commit. Later milestones describe planned work.
+Azalea.nvim [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) was released on 2026-12-27 for Linux x86-64. See the [release record](V0.1_RELEASE.md#release-record) for the tested commit. This branch implements the unreleased `v0.2`. Later milestones describe planned work.
 
 <a name="roadmap-overview"></a>
 
@@ -31,7 +31,7 @@ Azalea.nvim [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.
 - Add `poryatlas/devon.nvim` and a thin `lua/azalea/ui/` host bridge for theme setup, the global `mini.input` and `fzf-lua` adapters, and single-line `mini.statusline` progress. `lazy-lock.json` pins [Devon `v0.2.1`](https://github.com/poryatlas/devon.nvim/releases/tag/v0.2.1) at commit `4cf867648d1e94c5e165c9962f5eead3babe3e5f`. Ship keyboard-only SSH defaults and the large-file reading tier. [Toolkit design](UI_TOOLKIT_DESIGN.md)
 - Run `:checkhealth azalea` for passive diagnostics. CI checks shell syntax and runs the isolated suites on Neovim `0.12.0`, `0.12.6` and `0.13.0`.
 
-Follow the [validation guide](../specs/001-v01-foundation/quickstart.md) to prepare the mirrors and export `AZALEA_PLUGIN_CACHE`. For each version, set `NVIM_BIN` to its absolute executable path and export it. From the repository root, run `sh tests/run.sh` for the offline suites, `sh tests/smoke.sh startup oil health` for startup checks and `python3 tests/pty_osc52_spec.py` for PTY evidence.
+To reproduce `v0.1.0`, use the tagged checkout and follow its [validation guide](../specs/001-v01-foundation/quickstart.md) to prepare the mirrors and export `AZALEA_PLUGIN_CACHE`. For each version, set `NVIM_BIN` to its absolute executable path and export it. From the repository root, run `sh tests/run.sh` for the offline suites, `sh tests/smoke.sh startup oil health` for startup checks and `python3 tests/pty_osc52_spec.py` for PTY evidence.
 
 <a name="v01-exit-criteria"></a>
 
@@ -61,6 +61,8 @@ Follow the [validation guide](../specs/001-v01-foundation/quickstart.md) to prep
 - Load the C++ parser and queries without `tree-sitter-cli` in the editing environment. Check real C/C++ worktrees, including an out-of-tree compilation database, completion capabilities registered before the first LSP `initialize` request and completion verified after initialization, formatter filename discovery, and saving without formatting. [Toolchain requirements](PRD.md#toolchains)
 - Verify single ownership, inactive Tier-2 flags, no global `PATH` mutation, and no implicit native downloads for completion or enhanced diff. Measure cold and warm startup, the first picker, and the first language action separately. [Plugin matrix](PRD.md#plugin-matrix)
 
+The [v0.2 validation record](../specs/002-v02-editor/quickstart.md) separates offline, PTY / OSC 52, live language and timing evidence for all three versions. Build parsers explicitly with `scripts/parsers.lua`. Ordinary startup downloads no native components.
+
 <a name="v03"></a>
 
 ## v0.3 — External Tools and Monorepo Frontends
@@ -69,7 +71,7 @@ Follow the [validation guide](../specs/001-v01-foundation/quickstart.md) to prep
 
 ### Deliverables
 
-- Ship `install.sh --tools <id>` and the decoupled, default-off Tier-3 catalog of four repositories. Provision external binaries and checkouts outside the plugin manager's data directory.
+- Ship `install.sh --tools <id>` and the decoupled, default-off Tier-3 catalog of 4 repositories. Provision external binaries and checkouts outside the plugin manager's data directory.
 - Integrate `octo.nvim` with explicit `gh_cmd`, `leetcode.nvim` with `:Leet` on an empty session, and `lazygit` through native `:terminal`. Isolate `plenary.nvim` and `nui.nvim` to Tier 3. Only optional `leetcode.nvim` uses `nui.nvim` `0.4.0`.
 - Add a reference monorepo control client under `clients/nvim/` loaded through a verified `dir`. Use Devon directly for tree panes, multilingual tables, and streaming logs. Verify that the client shares the host's styling and progress through the single `devon.setup()` call.
 
@@ -78,7 +80,7 @@ Follow the [validation guide](../specs/001-v01-foundation/quickstart.md) to prep
 ### Exit Criteria
 
 - Reject escaping `subdir` paths and symlinks, verify the pinned external checkout `HEAD` commit before mounting `dir`, verify client runtime files and help tags, and run the client independently with its portable dependencies. [Client package contract](PRD.md#req-fe-01)
-- Verify zero daemons at startup and in `:checkhealth azalea`, bounded health probes, and isolated credentials. Report live frontend checks separately from offline contract tests. [Frontend runtime contract](PRD.md#req-fe-02)
+- Verify 0 daemons at startup and in `:checkhealth azalea`, bounded health probes, and isolated credentials. Report live frontend checks separately from offline contract tests. [Frontend runtime contract](PRD.md#req-fe-02)
 
 <a name="v10"></a>
 
