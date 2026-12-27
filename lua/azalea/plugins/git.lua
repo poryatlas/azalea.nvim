@@ -2,30 +2,14 @@ local spec = require("azalea.lazy").spec
 local tools = require("azalea.core.toolchains")
 local api = vim.api
 
-local function git_for(dir)
-  local projects = require("azalea.config").options.projects
-  dir = dir and vim.uv.fs_realpath(dir)
-  while dir and not projects[dir] do
-    local parent = vim.fs.dirname(dir)
-    if dir == parent then
-      dir = nil
-      break
-    end
-    dir = parent
-  end
-  return tools.resolve("git", { root = dir })
-end
-
--- Gitsigns captures its private process adapter before setup, and hardcodes
--- "git" in both its version probe and hunk jobs. Bind each job by its cwd,
+-- Gitsigns captures its private process adapter before setup. Bind each job by its cwd,
 -- even if the user has switched projects since that work was scheduled.
 local function bind_jobs()
   local adapter = require("gitsigns.system")
   local system = adapter.system
   adapter.system = function(argv, opts, done)
     if argv[1] == "git" then
-      local dir = opts and opts.cwd or vim.uv.cwd()
-      local tool = git_for(dir)
+      local tool = tools.git(opts and opts.cwd)
       if tool.status ~= "ok" then
         vim.schedule(function()
           done({ code = 1, signal = 0, stderr = tool.error, stdout = "" })
@@ -71,16 +55,19 @@ end
 
 local function bind_fugitive()
   local function update()
-    local dir = tools.project() or vim.b.git_dir
-    if not dir or dir == "" then
-      dir = require("azalea.core.root").resolve()
+    local dir, err = tools.project()
+    if not dir and not err then
+      dir = vim.b.git_dir
+      if not dir or dir == "" then
+        dir = require("azalea.core.root").resolve()
+      end
     end
-    local tool = git_for(dir)
+    local tool = not err and tools.git(dir)
     -- A broken binding must never turn into Fugitive's bare git fallback.
-    vim.g.fugitive_git_executable = { tool.status == "ok" and tool.path or "/dev/null" }
+    vim.g.fugitive_git_executable = { tool and tool.status == "ok" and tool.path or "/dev/null" }
   end
   update()
-  api.nvim_create_autocmd({ "BufEnter", "DirChanged" }, {
+  api.nvim_create_autocmd({ "BufEnter", "BufFilePost", "DirChanged" }, {
     group = api.nvim_create_augroup("AzaleaGit", { clear = true }),
     callback = update,
   })
@@ -93,6 +80,9 @@ return {
       bind_jobs()
       local signs = require("gitsigns")
       local config = {
+        -- The pinned version only gates --eol (2.9) and --absolute-git-dir
+        -- (2.13). Use the supported floor instead of probing a shared cwd.
+        _git_version = "2.17.0",
         auto_attach = false,
         on_attach = on_attach,
         current_line_blame = false,
@@ -118,7 +108,7 @@ return {
           local path = api.nvim_buf_get_name(buf)
           if deferred(buf) then
             signs.detach(buf)
-          elseif path ~= "" and vim.fs.root(path, ".git") and git_for(vim.fs.dirname(path)).status == "ok" then
+          elseif path ~= "" and vim.fs.root(path, ".git") and tools.git(vim.fs.dirname(path)).status == "ok" then
             signs.attach({ bufnr = buf, trigger = ev.event })
           end
         end,

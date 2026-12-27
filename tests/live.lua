@@ -82,6 +82,45 @@ local function check(name, ext, server, args)
   vim.cmd.enew({ bang = true })
 end
 
+-- :file keeps the buffer and its filetype. The new path alone must select
+-- the right workspace, even when the destination directory does not exist.
+local function rename_project()
+  local first = home .. "/Cpp [1]"
+  local alternate = vim.fn.executable("ccls") == 1
+  local second = home .. (alternate and "/alternate" or "/C project")
+  local function attached(server, root)
+    assert(
+      vim.wait(15000, function()
+        local clients = vim.lsp.get_clients({ bufnr = 0, _uninitialized = true })
+        local client = clients[1]
+        return #clients == 1 and client.initialized and client.name == server and client.root_dir == root
+      end),
+      "expected only " .. server .. " at " .. root
+    )
+    return vim.lsp.get_clients({ bufnr = 0 })[1].id
+  end
+
+  vim.cmd.edit(first .. "/new.cpp")
+  local id = attached("clangd", first)
+  local buf = api.nvim_get_current_buf()
+  vim.cmd.file(second .. "/nested/missing/renamed.cpp")
+  local server = alternate and "ccls" or "clangd"
+  local other = attached(server, second)
+  assert(other ~= id and api.nvim_get_current_buf() == buf)
+  local count, drained = #requests, false
+  vim.cmd("doautocmd FileType")
+  vim.schedule(function()
+    drained = true
+  end)
+  assert(vim.wait(1000, function()
+    return drained
+  end))
+  assert(attached(server, second) == other and #requests == count)
+  vim.cmd.file(first .. "/returned.cpp")
+  assert(attached("clangd", first) == id, "failed to reuse the original project client")
+  print("Cross-project :file rebinding passed")
+end
+
 local function run()
   assert(vim.v.errmsg == "", vim.v.errmsg)
   if require("azalea.config").options.autoformat then
@@ -96,6 +135,7 @@ local function run()
     if vim.fn.executable("ccls") == 1 then
       check("alternate", "cpp", "ccls", { "-v=-2" })
     end
+    rename_project()
   end
   assert(vim.env.PATH == path)
   assert(vim.fn.writefile({ "ok" }, home .. "/passed") == 0)

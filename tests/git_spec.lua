@@ -39,6 +39,13 @@ local wrapper = root .. "/project git"
 fn.writefile({ "#!/bin/sh", 'echo "$*" >> "$HOME/git-calls"', 'exec git "$@"' }, wrapper)
 assert(fn.setfperm(wrapper, "rwx------") == 1)
 config.projects[root] = { toolchains = { git = wrapper } }
+-- A different binding in the editor cwd must not be used by Gitsigns
+-- to infer the capabilities of the project executable.
+local cwd_git = vim.env.HOME .. "/cwd git"
+local cwd_log = vim.env.HOME .. "/cwd-git-calls"
+fn.writefile({ "#!/bin/sh", 'echo "$*" >> "$HOME/cwd-git-calls"', 'exec git "$@"' }, cwd_git)
+assert(fn.setfperm(cwd_git, "rwx------") == 1)
+config.projects[vim.uv.cwd()] = { toolchains = { git = cwd_git } }
 lines[2], lines[36] = "first edit", "second edit"
 fn.writefile(lines, file)
 vim.cmd.edit(file)
@@ -49,6 +56,7 @@ local function hunks(n)
   end)
 end
 assert(hunks(2), "Gitsigns did not detect two changes")
+assert(not vim.tbl_contains(fn.filereadable(cwd_log) == 1 and fn.readfile(cwd_log) or {}, "--version"))
 local function invoke(lhs)
   local mapping = fn.maparg(lhs, "n", false, true)
   assert(mapping.buffer == 1 and mapping.callback, lhs)
@@ -147,4 +155,11 @@ assert(vim.b.azalea_largefile)
 vim.wait(300)
 assert(not fn.maparg("<leader>hs", "n", false, true).callback)
 assert(not require("gitsigns.cache").cache[api.nvim_get_current_buf()])
+local other = vim.env.HOME .. "/Other project"
+fn.mkdir(other, "p")
+config.projects[other] = { toolchains = { git = cwd_git } }
+vim.cmd.file(other .. "/renamed.txt")
+assert(vim.g.fugitive_git_executable[1] == cwd_git, "Fugitive kept the old project's Git after :file")
+vim.cmd.file(root .. "/renamed.txt")
+assert(vim.g.fugitive_git_executable[1] == wrapper)
 print("PASS Git hunk navigation, preview, stage, reset, blame, status, history, diffs and large-file behavior")

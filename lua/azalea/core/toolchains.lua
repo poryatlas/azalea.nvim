@@ -1,25 +1,43 @@
 local M = {}
 local managed = require("azalea.core.managed")
 
--- Resolve the buffer itself, including symlinks, independent of window cwd.
+-- Resolve the longest existing prefix before joining any not-yet-created
+-- components. A dangling symlink is not a missing directory we can infer.
+local function project(path, file)
+  local projects = require("azalea.config").options.projects
+  local prefix = path
+  while true do
+    local real, err, code = vim.uv.fs_realpath(prefix)
+    if real then
+      local full = vim.fs.joinpath(real, path:sub(#prefix + 1))
+      local dir = file and vim.fs.dirname(full) or full
+      while not projects[dir] do
+        local parent = vim.fs.dirname(dir)
+        if parent == dir then
+          return
+        end
+        dir = parent
+      end
+      return dir
+    end
+    local parent = vim.fs.dirname(prefix)
+    if code ~= "ENOENT" or parent == prefix or vim.uv.fs_lstat(prefix) or vim.fs.basename(prefix) == ".." then
+      return nil, err
+    end
+    prefix = parent
+  end
+end
+
+function M.project_dir(dir)
+  if dir and dir ~= "" then
+    return project(vim.fs.abspath(dir), false)
+  end
+end
+
 function M.project(buf)
   local name = vim.api.nvim_buf_get_name(buf or 0)
-  if name == "" or vim.bo[buf or 0].buftype ~= "" then
-    return
-  end
-  local projects = require("azalea.config").options.projects
-  local file = vim.uv.fs_realpath(name)
-  if not file then
-    local parent = vim.uv.fs_realpath(vim.fs.dirname(name))
-    if not parent or vim.uv.fs_lstat(name) then
-      return
-    end
-    file = vim.fs.joinpath(parent, vim.fs.basename(name))
-  end
-  for root in vim.fs.parents(file) do
-    if projects[root] then
-      return root
-    end
+  if name ~= "" and vim.bo[buf or 0].buftype == "" then
+    return project(name, true)
   end
 end
 
@@ -86,6 +104,15 @@ function M.cpp(root, deadline)
   )
   tool.args = binding and binding.args or (tool.name == "ccls" and { "-v=-2" } or {})
   return tool
+end
+
+-- Git jobs may outlive the current buffer. Bind from the job directory.
+function M.git(dir)
+  local root, err = M.project_dir(dir or vim.uv.cwd())
+  if err then
+    return { name = "git", status = "broken", source = "project", error = err }
+  end
+  return M.resolve("git", { root = root })
 end
 
 function M.fzf_supported(version)

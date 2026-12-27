@@ -126,7 +126,7 @@ local function baseline()
   end
 end
 
-local function collect(root, project, cutoff)
+local function collect(root, project, cutoff, project_error)
   local jobs, selected, plugins = {}, {}, {}
   local function probe(cmd)
     local job = { cmd = cmd }
@@ -143,14 +143,20 @@ local function collect(root, project, cutoff)
     end
     selected[tool.name] = tool
   end
-  for _, name in ipairs({ "git", "fzf", "rg", "fd" }) do
+  for _, name in ipairs({ "fzf", "rg", "fd" }) do
     register(tools.resolve(name, { root = root, deadline = deadline }))
   end
-  local binding = { root = project, deadline = deadline }
-  register(tools.cpp(project, deadline), true)
-  register(tools.resolve("clang_format", binding), true)
-  if config.options.features.nvim_lint then
-    register(tools.resolve("shellcheck", binding), true)
+  if project_error then
+    -- A broken path cannot identify a trusted project. Skip its probes.
+    register({ name = "git", status = "broken", source = "project", managed_tier = "unverified", error = project_error })
+  else
+    register(tools.resolve("git", { root = project or root, deadline = deadline }))
+    local binding = { root = project, deadline = deadline }
+    register(tools.cpp(project, deadline), true)
+    register(tools.resolve("clang_format", binding), true)
+    if config.options.features.nvim_lint then
+      register(tools.resolve("shellcheck", binding), true)
+    end
   end
   for _, p in ipairs(require("azalea.plugin_manifest")) do
     if require("azalea.lazy").selected(p) then
@@ -299,7 +305,7 @@ end
 function M.check()
   local cutoff = uv.hrtime() + 4600 * ms
   local path = vim.env.PATH
-  local root, project = context()
+  local root, project, project_error = context()
   baseline()
   h.start("Selected plugin checkouts")
   h.info(root and "Project " .. root or "Source unavailable (host-only)")
@@ -310,7 +316,7 @@ function M.check()
     h.error("Cannot read lazy-lock.json")
     lock = {}
   end
-  local selected, plugins = collect(root, project, cutoff)
+  local selected, plugins = collect(root, project, cutoff, project_error)
   for _, plugin in ipairs(plugins) do
     check_plugin(plugin, lock, selected.git)
   end

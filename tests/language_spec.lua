@@ -63,6 +63,18 @@ api.nvim_feedkeys(vim.keycode("<leader>cf"), "xt", false)
 vim.notify = notify
 assert(table.concat(notices):find(missing, 1, true))
 assert(api.nvim_get_current_line() == "abc" and #fn.readfile(log) == 2)
+-- A new subtree reached through a symlink still belongs to the physical
+-- project. Neither a missing parent nor a dangling link authorizes host tools.
+local subtree = home .. "/alias/new/deeper"
+vim.cmd.file(subtree .. "/new.cpp")
+assert(tools.project_dir(subtree) == dir and tools.project() == dir)
+assert(tools.cpp(tools.project()).status == "broken")
+assert(require("azalea.lang.cpp").formatter(0).command == "")
+assert(uv.fs_symlink(missing, home .. "/dangling"))
+vim.cmd.file(home .. "/dangling/sub/new.cpp")
+local project, err = tools.project()
+assert(not project and err)
+assert(require("azalea.lang.cpp").formatter(0).command == "")
 options.toolchains, options.projects = original_tools, original_projects
 assert(vim.env.PATH == path)
 vim.cmd.bwipeout({ bang = true })
