@@ -28,33 +28,11 @@ end
 
 local preview_hint = " Esc "
 
--- Observe Esc only while a preview is open. Keep native Esc and user maps intact.
-local function watch_preview(buf)
+local function watch_preview()
   local cfg = api.nvim_win_get_config(0)
-  if not cfg.win or vim.tbl_get(cfg, "footer", 1, 1) ~= preview_hint then
-    return
+  if cfg.win and vim.tbl_get(cfg, "footer", 1, 1) == preview_hint then
+    require("azalea.ui.preview").watch(cfg.win, "gitsigns_preview")
   end
-  local win = api.nvim_get_current_win()
-  local ns = vim.on_key(function(key, typed)
-    if key ~= "\27" and typed ~= "\27" then
-      return
-    end
-    local current = api.nvim_get_current_win()
-    if (current == cfg.win or current == win) and api.nvim_get_mode().mode == "n" then
-      vim.schedule(function()
-        -- Gitsigns sets the marker after BufWinEnter. Never close a lookalike.
-        if api.nvim_win_is_valid(win) and vim.w[win].gitsigns_preview then
-          api.nvim_win_close(win, true)
-        end
-      end)
-    end
-  end)
-  -- CursorMoved may close the scratch buffer without firing WinClosed.
-  api.nvim_buf_attach(buf, false, {
-    on_detach = function()
-      vim.on_key(nil, ns)
-    end,
-  })
 end
 
 local function on_attach(buf)
@@ -149,7 +127,7 @@ return {
         callback = function(ev)
           local buf = ev.buf
           if ev.event == "BufWinEnter" and vim.bo[buf].buftype == "nofile" and vim.bo[buf].bufhidden == "wipe" then
-            watch_preview(buf)
+            watch_preview()
           end
           local path = api.nvim_buf_get_name(buf)
           if deferred(buf) then

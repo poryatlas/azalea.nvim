@@ -142,6 +142,60 @@ for _, which in ipairs({ "input", "select" }) do
   })
 end
 
+local function hover()
+  local origin = api.nvim_get_current_win()
+  vim.cmd.vsplit()
+  local sibling = api.nvim_get_current_win()
+  api.nvim_set_current_win(origin)
+  local listeners = vim.on_key()
+  local opts = { focus_id = "textDocument/hover" }
+  local function open(format)
+    local _, win = vim.lsp.util.open_floating_preview({ "Symbol documentation" }, format, opts)
+    return win
+  end
+  local function escape()
+    api.nvim_feedkeys("\27", "mxt", false)
+    local done = false
+    vim.schedule(function()
+      done = true
+    end)
+    assert(vim.wait(1000, function()
+      return done
+    end))
+  end
+  local win = open("markdown")
+  api.nvim_set_current_win(sibling)
+  escape()
+  assert(api.nvim_win_is_valid(win), "Esc in a second view of the source closed the hover")
+  api.nvim_set_current_win(origin)
+  local mapped = false
+  vim.keymap.set("n", "<Esc>", function()
+    mapped = true
+  end, { buffer = true })
+  escape()
+  vim.keymap.del("n", "<Esc>", { buffer = true })
+  assert(mapped and not api.nvim_win_is_valid(win), "Esc must dismiss the hover and preserve the user's mapping")
+  assert(vim.on_key() == listeners)
+
+  win = open("plaintext")
+  assert(open("plaintext") == win and api.nvim_get_current_win() == win, "Repeated hover should focus it")
+  escape()
+  assert(not api.nvim_win_is_valid(win) and api.nvim_get_current_win() == origin)
+  assert(vim.on_key() == listeners)
+  api.nvim_win_close(open("markdown"), true)
+  assert(vim.on_key() == listeners)
+  local _, other = vim.lsp.util.open_floating_preview(
+    { "Signature" },
+    "plaintext",
+    { focus_id = "textDocument/signatureHelp" }
+  )
+  escape()
+  assert(api.nvim_win_is_valid(other) and vim.on_key() == listeners)
+  api.nvim_win_close(other, true)
+  api.nvim_win_close(sibling, true)
+end
+hover()
+
 local function progress()
   local sink, notices = vim.notify, {}
   vim.notify = function(message, level)

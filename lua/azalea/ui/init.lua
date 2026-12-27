@@ -144,6 +144,7 @@ function M.setup(opts)
       vim.cmd.redrawstatus()
     end,
   }))
+  require("azalea.ui.preview").setup()
   vim.diagnostic.config({ float = { border = M.theme.border } })
   if M.register_ui_input then
     local input = require("mini.input")
