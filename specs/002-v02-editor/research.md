@@ -1,0 +1,7 @@
+# Design decisions
+
+- **Selection.** The v0.1 installer locks destinations before copying the profile. Lock the known candidate paths and filter the pinned list inside the lock using the same selection rule as startup. This avoids a race between profile selection and publication. Keep the original nine pins and extend recovery to variable record counts.
+- **Syntax.** The pinned Tree-sitter main branch supplies grammar revisions and queries. Stage generated C sources with a host compiler, inspect the resulting parser and exercise queries in isolation. Runtime installation hooks would couple editing to network and CLI availability.
+- **Language.** Use native server definitions with trusted per-project selection, Blink v1 Lua matching and capability negotiation before enabling servers. A post-attach capability update misses the first request. Pass the absolute filename to clang-format so style resolution works independently of editor cwd.
+- **Git and options.** Keep native diffs, Gitsigns hunks and Fugitive history. Pin CodeDiff v4 with native acquisition disabled. Bind optional consumers explicitly, keep Mason manual and preserve the global search path. No catalog dependency is required.
+- **Evidence.** Separate offline behavior, terminal transport, real compilation and live language work. Record first-use timings with cache conditions instead of setting a premature performance threshold.
