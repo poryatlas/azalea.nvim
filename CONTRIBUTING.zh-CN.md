@@ -110,7 +110,7 @@ fix(ssh): restore clipboard forwarding
 
 ## 验证与双语文档
 
-复验 `v0.1.0` 时，请核对[标签对应的提交与锁文件摘要](docs/V0.1_RELEASE.zh-CN.md#release-record)。验证 `v0.2` 时，遵循 [CI 工作流](.github/workflows/ci.yml)。在仓库根目录用 StyLua 2.1.0 执行 `stylua --check .`，保持两个空格缩进。对 `install.sh`、`tests/*.sh` 和 POSIX 钩子逐个执行 `sh -n`。仅运行单元测试无需插件镜像，需可用的 Neovim 和 Linux 网络命名空间。
+复验 `v0.1.0` 时，请核对[标签对应的提交与锁文件摘要](docs/V0.1_RELEASE.zh-CN.md#release-record)。复验 `v0.2.0` 时，请先核对[发布标签与锁文件摘要](docs/V0.2_RELEASE.zh-CN.md#release-record)，再遵循 [CI 工作流](.github/workflows/ci.yml)。在仓库根目录用 StyLua 2.1.0 执行 `stylua --check .`，保持两个空格缩进。对 `install.sh`、`tests/*.sh` 和 POSIX 钩子逐个执行 `sh -n`。仅运行单元测试无需插件镜像，需可用的 Neovim 和 Linux 网络命名空间。
 
 ```sh
 unshare -rn true && sh tests/run.sh --unit

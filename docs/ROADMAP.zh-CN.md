@@ -4,7 +4,7 @@
 
 # Azalea.nvim 路线图
 
-Azalea.nvim [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) 于 2026-12-27 面向 Linux x86-64 发布。验收通过的提交见[发布记录](V0.1_RELEASE.zh-CN.md#release-record)。本分支实现了尚未发布的 `v0.2`。后续里程碑为计划中的工作。
+Azalea.nvim [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) 于 2026-12-27 面向 Linux x86-64 发布。验收通过的提交见[发布记录](V0.1_RELEASE.zh-CN.md#release-record)。Azalea.nvim [`v0.2.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.2.0) 在同一平台上新增 C/C++ 和 Git 工作流。详见 [v0.2 发布记录](V0.2_RELEASE.zh-CN.md#release-record)。后续里程碑为计划中的工作。
 
 <a name="roadmap-overview"></a>
 

@@ -10,9 +10,7 @@
   <a href="docs/PRD.md">Product requirements</a> · <a href="docs/ROADMAP.md">Roadmap</a> · <a href="CONTRIBUTING.md">Contributing</a> · <a href="LICENSE">MIT License</a>
 </p>
 
-`poryatlas/azalea.nvim` takes its name from Azalea Town in Johto. The icon depicts Slowpoke Well. Azalea.nvim [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) is available for Linux x86-64. See the [release notes and test results](docs/V0.1_RELEASE.md).
-
-This branch contains the **unreleased `v0.2`**. The C/C++, Git and Tier-2 features described below require the development version.
+`poryatlas/azalea.nvim` takes its name from Azalea Town in Johto. The icon depicts Slowpoke Well. Azalea.nvim [`v0.2.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.2.0) adds C/C++ intelligence, Git workflows and optional plugins for Linux x86-64. See the [release notes and test results](docs/V0.2_RELEASE.md).
 
 <a name="readme-design"></a>
 
@@ -25,31 +23,20 @@ This branch contains the **unreleased `v0.2`**. The C/C++, Git and Tier-2 featur
 
 ## Installation and Restore
 
-Use Neovim `>= 0.12.0`, Git `>= 2.17`, `flock`, GNU coreutils, `find`, `awk`, `rg`, `fd`, and `fzf >= 0.36.0`. Choose one of the two versions below. Keep each checkout outside your Neovim configuration and plugin directories. Separate app names preserve your default `nvim` configuration. Installation fetches plugins from GitHub by default. For offline installation, supply [local mirrors](CONTRIBUTING.md#contributing-verification).
-
-**Stable release `v0.1.0`**
+Use Neovim `>= 0.12.0`, Git `>= 2.17`, `flock`, GNU coreutils, `find`, `awk`, `rg`, `fd`, and `fzf >= 0.36.0`. Run these commands outside your Neovim configuration and plugin directories. The separate app name `azalea-v02` keeps your default `nvim` configuration and the [`v0.1.0` installation](docs/V0.1_RELEASE.md#release-record) under `azalea` intact. Installation fetches plugins from GitHub by default. For offline installation, supply [local mirrors](CONTRIBUTING.md#contributing-verification).
 
 ```sh
-git clone --branch v0.1.0 --single-branch https://github.com/poryatlas/azalea.nvim.git &&
-  cd ./azalea.nvim &&
-  export NVIM_APPNAME=azalea &&
+git clone --branch v0.2.0 --single-branch https://github.com/poryatlas/azalea.nvim.git azalea.nvim-v0.2.0 &&
+  cd ./azalea.nvim-v0.2.0 &&
+  export NVIM_APPNAME=azalea-v02 &&
   sh install.sh --check &&
   sh install.sh --install &&
   nvim .
 ```
 
-**Development version `v0.2`**
+In a new terminal, run `NVIM_APPNAME=azalea-v02 nvim .`. Run `:checkhealth azalea` inside Neovim. Press `<Space>?` for key mappings, `<Space>ff` to find files, or `<Space>fg` to search text.
 
-Run these commands from the root of a checkout of this branch. The separate app name `azalea-v02` lets you keep the stable installation.
-
-```sh
-export NVIM_APPNAME=azalea-v02 &&
-  sh install.sh --check &&
-  sh install.sh --install &&
-  nvim .
-```
-
-Run `:checkhealth azalea` inside Neovim. Press `<Space>?` for key mappings, `<Space>ff` to find files, or `<Space>fg` to search text. In a new terminal, run `NVIM_APPNAME=azalea nvim .` for `v0.1.0` or `NVIM_APPNAME=azalea-v02 nvim .` for `v0.2`.
+To upgrade a copy installation in place, close the old instance and substitute its app name for `azalea-v02` throughout. Keep the printed restore command. See [upgrade and rollback](docs/V0.2_RELEASE.md#upgrade) for details.
 
 | Invocation | Behavior |
 | --- | --- |

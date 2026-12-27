@@ -110,7 +110,7 @@ Keep changes within the [product requirements](docs/PRD.md) and [roadmap](docs/R
 
 ## Verification and Bilingual Documentation
 
-To reproduce the `v0.1.0` tests, use the [tagged commit and lockfile digest](docs/V0.1_RELEASE.md#release-record). For `v0.2`, follow the [CI workflow](.github/workflows/ci.yml). From the repository root, run `stylua --check .` with StyLua 2.1.0 and two-space indentation. Run `sh -n` separately on `install.sh`, each `tests/*.sh` script and each POSIX hook. Unit tests need Neovim and Linux network namespaces and can run without plugin mirrors.
+To reproduce the `v0.1.0` tests, use the [tagged commit and lockfile digest](docs/V0.1_RELEASE.md#release-record). For `v0.2.0`, verify the [release tag and lockfile digest](docs/V0.2_RELEASE.md#release-record), then follow the [CI workflow](.github/workflows/ci.yml). From the repository root, run `stylua --check .` with StyLua 2.1.0 and two-space indentation. Run `sh -n` separately on `install.sh`, each `tests/*.sh` script and each POSIX hook. Unit tests need Neovim and Linux network namespaces and can run without plugin mirrors.
 
 ```sh
 unshare -rn true && sh tests/run.sh --unit

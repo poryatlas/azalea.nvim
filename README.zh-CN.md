@@ -10,9 +10,7 @@
   <a href="docs/PRD.zh-CN.md">产品需求</a> · <a href="docs/ROADMAP.zh-CN.md">路线图</a> · <a href="CONTRIBUTING.zh-CN.md">贡献指南</a> · <a href="LICENSE">MIT 许可证</a>
 </p>
 
-`poryatlas/azalea.nvim` 得名于城都地区的桧皮镇（Azalea Town），图标为呆呆兽之井。Azalea.nvim [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) 已面向 Linux x86-64 发布。详见[发布说明与验收结果](docs/V0.1_RELEASE.zh-CN.md)。
-
-本分支提供**尚未发布的 `v0.2`**。下文的 C/C++、Git 和 Tier-2 功能需要安装开发版。
+`poryatlas/azalea.nvim` 得名于城都地区的桧皮镇（Azalea Town），图标为呆呆兽之井。Azalea.nvim [`v0.2.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.2.0) 面向 Linux x86-64，新增 C/C++ 智能编辑、Git 工作流和可选插件。详见[发布说明与验收结果](docs/V0.2_RELEASE.zh-CN.md)。
 
 <a name="readme-design"></a>
 
@@ -25,31 +23,20 @@
 
 ## 安装与恢复
 
-请准备 Neovim `>= 0.12.0`、Git `>= 2.17`、`flock`、GNU coreutils、`find`、`awk`、`rg`、`fd` 和 `fzf >= 0.36.0`。请选择下方一个版本安装，将源码放在 Neovim 配置和插件目录之外。两个版本使用独立的应用名，保留默认的 `nvim` 配置。安装时默认从 GitHub 获取插件，离线安装可指定[本地镜像](CONTRIBUTING.zh-CN.md#contributing-verification)。
-
-**稳定版 `v0.1.0`**
+请准备 Neovim `>= 0.12.0`、Git `>= 2.17`、`flock`、GNU coreutils、`find`、`awk`、`rg`、`fd` 和 `fzf >= 0.36.0`。在 Neovim 配置和插件目录之外运行以下命令。示例使用独立的应用名 `azalea-v02`，保留默认的 `nvim` 配置和用 `azalea` 安装的 [`v0.1.0`](docs/V0.1_RELEASE.zh-CN.md#release-record)。安装时默认从 GitHub 获取插件，离线安装可指定[本地镜像](CONTRIBUTING.zh-CN.md#contributing-verification)。
 
 ```sh
-git clone --branch v0.1.0 --single-branch https://github.com/poryatlas/azalea.nvim.git &&
-  cd ./azalea.nvim &&
-  export NVIM_APPNAME=azalea &&
+git clone --branch v0.2.0 --single-branch https://github.com/poryatlas/azalea.nvim.git azalea.nvim-v0.2.0 &&
+  cd ./azalea.nvim-v0.2.0 &&
+  export NVIM_APPNAME=azalea-v02 &&
   sh install.sh --check &&
   sh install.sh --install &&
   nvim .
 ```
 
-**开发版 `v0.2`**
+在新终端中运行 `NVIM_APPNAME=azalea-v02 nvim .`。在 Neovim 中运行 `:checkhealth azalea`。按 `<Space>?` 查看键位，按 `<Space>ff` 查找文件，按 `<Space>fg` 搜索文本。
 
-在检出本分支的仓库根目录运行以下命令。开发版使用 `azalea-v02`，可与稳定版并存。
-
-```sh
-export NVIM_APPNAME=azalea-v02 &&
-  sh install.sh --check &&
-  sh install.sh --install &&
-  nvim .
-```
-
-在 Neovim 中运行 `:checkhealth azalea`。按 `<Space>?` 查看键位，按 `<Space>ff` 查找文件，按 `<Space>fg` 搜索文本。在新终端中，使用 `NVIM_APPNAME=azalea nvim .` 启动 `v0.1.0`，使用 `NVIM_APPNAME=azalea-v02 nvim .` 启动 `v0.2`。
+如需原地升级复制安装的旧版，请先关闭旧版实例，将上述命令中的 `azalea-v02` 统一替换为原应用名，并保留安装时打印的恢复命令。详见[升级与回退](docs/V0.2_RELEASE.zh-CN.md#upgrade)。
 
 | 调用 | 行为 |
 | --- | --- |
