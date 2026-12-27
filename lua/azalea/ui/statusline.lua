@@ -22,10 +22,20 @@ local function label()
     return "Outline"
   elseif vim.b.azalea_terminal then
     return "Shell"
-  elseif line.is_truncated(65) or vim.bo.buftype == "terminal" then
-    return "%t%m%r"
   end
-  return "%f%m%r"
+
+  local short = line.is_truncated(65) or vim.bo.buftype == "terminal"
+  local path = short and "%t" or "%f"
+  if not short and vim.bo.buftype == "" and name ~= "" then
+    -- Oil can leave %f absolute after a rename. Use the rendered window's
+    -- local directory, keeping literal $ and % in the filename intact.
+    local prefix = vim.fn.getcwd(0):gsub("/$", "") .. "/"
+    if vim.startswith(name, prefix) then
+      path = escape(vim.fn.strtrans(name:sub(#prefix + 1)))
+    end
+  end
+  local large = vim.bo.buftype == "" and vim.b.azalea_largefile
+  return path .. "%m%r" .. (large and " [Large]" or "")
 end
 
 local function active()

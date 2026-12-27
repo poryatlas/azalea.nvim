@@ -75,6 +75,31 @@ local function statusline()
   vim.o.columns = 50
   local compact = render(MiniStatusline.active)
   assert(compact:find("example.txt", 1, true) and not compact:find("topic"), compact)
+  -- Oil renames an open buffer using an absolute path, even below :lcd.
+  vim.cmd.lcd(vim.env.HOME)
+  local relative = "会议 记录/周报 %f$HOME.txt"
+  api.nvim_buf_set_name(0, vim.env.HOME .. "/" .. relative)
+  vim.o.columns = 66
+  local renamed = render(MiniStatusline.active)
+  assert(renamed:find(" " .. relative, 1, true), renamed)
+  assert(not renamed:find("[Large]", 1, true))
+  vim.b.azalea_largefile = true
+  local win = api.nvim_get_current_win()
+  vim.cmd("wincmd p")
+  local inactive = api.nvim_eval_statusline(vim.go.statusline, { winid = win, maxwidth = 66 }).str
+  assert(inactive:find(" " .. relative .. " [Large]", 1, true), inactive)
+  assert(not render(MiniStatusline.active):find("[Large]", 1, true))
+  api.nvim_set_current_win(win)
+  vim.o.columns = 50
+  vim.bo.modified = true
+  local large = render(MiniStatusline.active)
+  assert(large:find("周报 %f$HOME.txt[+] [Large]", 1, true) and not large:find("会议"), large)
+  vim.bo.modified = false
+  vim.bo.readonly = true
+  local readonly = render(MiniStatusline.active)
+  assert(readonly:find("[RO] [Large]", 1, true), readonly)
+  vim.bo.readonly = false
+  vim.b.azalea_largefile = nil
   vim.cmd("noautocmd file fugitive:///project/.git//0/src/example.txt")
   for _, status in ipairs({ MiniStatusline.active, MiniStatusline.inactive }) do
     local text = render(status)
