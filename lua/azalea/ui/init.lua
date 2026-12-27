@@ -144,8 +144,16 @@ function M.setup(opts)
       vim.cmd.redrawstatus()
     end,
   }))
+  vim.diagnostic.config({ float = { border = M.theme.border } })
   if M.register_ui_input then
-    require("mini.input").setup()
+    local input = require("mini.input")
+    local view = input.gen_view.floatwin({
+      adjust_config = function(_, config)
+        config.border = M.theme.border
+        return config
+      end,
+    })
+    input.setup({ handlers = { view = view } })
     M.input_adapter = vim.ui.input
   end
   if M.register_ui_select then

@@ -53,6 +53,43 @@ assert(ui.setup({ register_ui_input = false, register_ui_select = false }))
 devon.setup = setup
 assert(ui.register_ui_input and ui.register_ui_select)
 theme("ascii")
+assert(not vim.o.showmode and not vim.b.azalea_welcome)
+assert(vim.diagnostic.config().float.border == "rounded")
+local blink = require("blink.cmp.config").completion
+assert(blink.menu.border == "rounded" and blink.documentation.window.border == "rounded")
+
+local function statusline()
+  local width = vim.o.columns
+  vim.cmd.new(vim.env.HOME .. "/example.txt")
+  assert(vim.wo.signcolumn == "yes" and vim.go.signcolumn == "auto")
+  vim.wo[0][0].signcolumn = "no"
+  api.nvim_exec_autocmds("BufWinEnter", { group = "AzaleaEditor", buffer = 0 })
+  assert(vim.wo.signcolumn == "no")
+  vim.o.columns = 114
+  vim.b.gitsigns_head = "topic/100%f"
+  local function render(status)
+    return api.nvim_eval_statusline(status(), { maxwidth = vim.o.columns }).str
+  end
+  local wide = render(MiniStatusline.active)
+  assert(wide:find("topic/100%f", 1, true) and wide:find("Col"), wide)
+  vim.o.columns = 50
+  local compact = render(MiniStatusline.active)
+  assert(compact:find("example.txt", 1, true) and not compact:find("topic"), compact)
+  vim.cmd("noautocmd file fugitive:///project/.git//0/src/example.txt")
+  for _, status in ipairs({ MiniStatusline.active, MiniStatusline.inactive }) do
+    local text = render(status)
+    assert(text:find("Index  example.txt", 1, true) and not text:find("fugitive"), text)
+  end
+  vim.cmd("silent noautocmd 0file")
+  vim.cmd("noautocmd setlocal filetype=aerial")
+  assert(render(MiniStatusline.active):find("Outline"))
+  vim.cmd([[noautocmd file oil:///project/100\%f/]])
+  vim.cmd("noautocmd setlocal filetype=oil")
+  assert(render(MiniStatusline.inactive):find("Files  100%f", 1, true))
+  vim.o.columns = width
+  vim.cmd.bwipeout({ bang = true })
+end
+statusline()
 assert(vim.ui.input == MiniInput.ui_input and ui.select_adapter == vim.ui.select)
 local lines = health()
 for i, line in ipairs(lines) do

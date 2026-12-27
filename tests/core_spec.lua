@@ -508,28 +508,61 @@ local function navigation()
   api.nvim_feedkeys(vim.g.mapleader .. "jtarget\r", "mx", false)
   eq({ 5, 0 }, api.nvim_win_get_cursor(0))
   assert(fn.maparg("<leader>?", "n", false, true).desc)
-  local shown = false
-  -- Headless feedkeys would end the blocking read before the scheduled
-  -- popup paints. Queue Escape only once the real WhichKey list is visible.
-  local getchar = fn.getcharstr
-  fn.getcharstr = function(...)
-    if select("#", ...) == 0 then
-      shown = vim.wait(2000, function()
-        for _, win in ipairs(api.nvim_list_wins()) do
-          local buf = api.nvim_win_get_buf(win)
-          if vim.bo[buf].filetype == "wk" and api.nvim_buf_line_count(buf) > 1 then
-            return true
-          end
-        end
-      end)
-      api.nvim_feedkeys("\027", "n", false)
+  assert(not package.loaded["which-key"])
+  eq(2, fn.exists(":WhichKey"))
+  local function popup()
+    local lines = {}
+    for _, win in ipairs(api.nvim_list_wins()) do
+      local buf = api.nvim_win_get_buf(win)
+      if vim.bo[buf].filetype == "wk" then
+        vim.list_extend(lines, api.nvim_buf_get_lines(buf, 0, -1, false))
+      end
     end
-    return getchar(...)
+    return table.concat(lines, "\n")
   end
-  api.nvim_feedkeys(vim.g.mapleader .. "?", "mx", false)
-  fn.getcharstr = getchar
-  assert(shown, "WhichKey did not display the mapping list")
+
+  -- Wait for each scheduled redraw before queuing the next key.
+  local function browse(steps)
+    local getchar, screens = fn.getcharstr, {}
+    fn.getcharstr = function(...)
+      if select("#", ...) == 0 then
+        local step = steps[#screens + 1]
+        if step then
+          vim.wait(2000, function()
+            return popup():find(step[1], 1, true) ~= nil
+          end)
+        end
+        screens[#screens + 1] = popup()
+        api.nvim_feedkeys(vim.keycode(step and step[2] or "<Esc>"), "n", false)
+      end
+      return getchar(...)
+    end
+    api.nvim_feedkeys(vim.g.mapleader .. "?", "mx", false)
+    fn.getcharstr = getchar
+    eq(#steps, #screens)
+    for i, step in ipairs(steps) do
+      assert(screens[i]:find(step[1], 1, true), screens[i])
+      assert(not screens[i]:find("[\128-\255]"), screens[i])
+    end
+    assert(vim.wait(2000, function()
+      return popup() == ""
+    end))
+    return screens[1]
+  end
+
+  local menu = browse({
+    { "+Find", "f" },
+    { "Find files", "<BS>" },
+    { "+Buffers", "<BS>" },
+    { "Space > +Project", "<Esc>" },
+  })
+  assert(menu:find("Esc close", 1, true) and menu:find("Backspace back", 1, true), menu)
+  assert(not menu:find("Git hunks", 1, true), menu)
+  vim.keymap.set("n", "<leader>hp", function() end, { buffer = true, desc = "Preview hunk" })
+  browse({ { "+Git hunks", "h" }, { "Preview hunk", "<Esc>" } })
+  vim.keymap.del("n", "<leader>hp", { buffer = true })
   eq({}, require("which-key.config").options.triggers)
+  eq("", fn.maparg("?", "n"))
   for _, key in ipairs({ "s", "S", "/", "f", "F", "t", "T", ";", "," }) do
     eq("", fn.maparg(key, "n"))
   end
@@ -588,6 +621,8 @@ local function check_profile(case)
     local scheme = case == "latte" and "catppuccin-latte" or "catppuccin-mocha"
     eq(rgb and scheme or "default", vim.g.colors_name)
     local function check_links()
+      local selection = api.nvim_get_hl(0, { name = "BlinkCmpMenuSelection", link = true })
+      eq(vim.o.termguicolors, selection.link == "MiniStatuslineModeNormal")
       for name, target in pairs(require("azalea.ui").theme.highlights) do
         eq(target, vim.api.nvim_get_hl(0, { name = name, link = true }).link)
       end

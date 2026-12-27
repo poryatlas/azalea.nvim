@@ -25,12 +25,34 @@ function M.setup()
     end
   end
   -- Allow ColorScheme handlers (including Devon's semantic links) to run.
+  vim.api.nvim_create_autocmd("ColorScheme", {
+    group = group,
+    pattern = "catppuccin*",
+    callback = function()
+      vim.api.nvim_set_hl(0, "BlinkCmpMenuSelection", { link = "MiniStatuslineModeNormal" })
+    end,
+  })
   vim.api.nvim_create_autocmd("VimEnter", { group = group, nested = true, callback = refresh_colors })
   vim.api.nvim_create_autocmd("OptionSet", {
     group = group,
     pattern = "termguicolors",
     nested = true,
     callback = refresh_colors,
+  })
+  vim.api.nvim_create_autocmd("BufWinEnter", {
+    group = group,
+    callback = function(event)
+      -- Reserve space before the first diagnostic or Git sign moves the text.
+      local win = vim.wo[0][0]
+      if
+        vim.bo[event.buf].buftype == ""
+        and event.file ~= ""
+        and not event.file:find("://", 1, true)
+        and win.signcolumn == "auto"
+      then
+        win.signcolumn = "yes"
+      end
+    end,
   })
   vim.api.nvim_create_autocmd("TextYankPost", {
     group = group,

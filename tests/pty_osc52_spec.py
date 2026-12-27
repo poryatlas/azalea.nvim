@@ -23,7 +23,8 @@ local serial = 0
 function az_report(ui)
   local report = { ui = ui, mouse = vim.o.mouse, clipboard = vim.o.clipboard, errors = vim.v.errmsg,
     lines = vim.api.nvim_buf_get_lines(0, 0, -1, false), provisioned = vim.g.azalea_provisioned,
-    term = vim.env.TERM, tmux = vim.env.TMUX ~= nil }
+    term = vim.env.TERM, tmux = vim.env.TMUX ~= nil,
+    welcome = vim.b.azalea_welcome == true, modified = vim.bo.modified }
   local file = vim.env.HOME .. "/report" .. serial
   vim.fn.writefile({vim.json.encode(report)}, file .. ".tmp")
   assert(vim.uv.fs_rename(file .. ".tmp", file))
@@ -31,7 +32,6 @@ function az_report(ui)
 end
 vim.api.nvim_create_autocmd("VimEnter", {once = true, callback = vim.schedule_wrap(function()
   assert(vim.v.vim_did_enter == 1)
-  vim.api.nvim_buf_set_lines(0, 0, -1, false, {"abcdef", "xyz123", "END"})
   az_report()
 end)})
 
@@ -99,6 +99,7 @@ function az_terminal()
   local function report(event)
     az_report({
       event = event, mode = vim.fn.mode(1), results = results,
+      status = vim.api.nvim_eval_statusline(MiniStatusline.active(), {}).str,
       origin = api.nvim_get_current_win() == win and api.nvim_get_current_buf() == buf,
       prompt = vim.bo.filetype == "devon_prompt", alive = vim.fn.jobwait({job}, 0)[1] == -1,
     })
@@ -180,7 +181,7 @@ def terminal(home, command, env, tmux):
 def exercise(home, fd, tmux):
     output = bytearray()
     cases = [
-        (b"", ["abcdef", "xyz123", "END"], None),
+        (b"iabcdef\rxyz123\rEND\x1b", ["abcdef", "xyz123", "END"], None),
         (b"ggyyGp", ["abcdef", "xyz123", "END", "abcdef"], None),
         (b'gg0vl"+y', None, b"ab"),
         (b'3G0vl"*y', None, b"EN"),
@@ -220,10 +221,14 @@ def exercise(home, fd, tmux):
         assert actual == copies, (keys, actual, copies)
         return state
 
+    initial = step(b"")
+    assert initial["welcome"] and not initial["modified"] and initial["lines"] == [""], initial
+    assert b"Azalea.nvim" in output and b"Find files" in output, output[-500:]
     for keys, lines, payload in cases:
         if payload is not None:
             copies.append(payload)
-        state = step(keys + b":lua az_report()\r" if keys else b"")
+        state = step(keys + b":lua az_report()\r")
+        assert not state["welcome"]
         if lines is not None:
             assert state["lines"] == lines, (keys, state)
 
@@ -278,6 +283,10 @@ def exercise(home, fd, tmux):
         ui = state["ui"]
         assert ui["event"] == event and ui["mode"] == mode and ui["alive"], ui
         assert ui["results"] == results, ui
+        if event == "terminal":
+            assert "Ctrl-\\ Ctrl-N" in ui["status"], ui
+        if event == "settled":
+            assert "Space tt" in ui["status"], ui
         if event == "typing":
             assert ui["prompt"] and not ui["origin"] and state["lines"] == ["azdraft"], state
         else:
@@ -301,8 +310,10 @@ def run(tmux):
         subprocess.run([sys.executable, ROOT / "tests/mirrors.py"], env=env, check=True)
         subprocess.run(["sh", ROOT / "install.sh", "--install", "--plugin-cache", env["AZALEA_PLUGIN_CACHE"]],
                        env=env, check=True, timeout=180)
-        (home / "driver.lua").write_text(DRIVER)
-        command = [env.get("NVIM_BIN", "nvim"), "-i", "NONE", "-c", 'lua dofile(vim.env.HOME.."/driver.lua")']
+        # Exercise a bare startup. Any -c command suppresses the welcome hints.
+        with (home / "config" / env["NVIM_APPNAME"] / "init.lua").open("a") as init:
+            init.write("\n" + DRIVER)
+        command = [env.get("NVIM_BIN", "nvim"), "-i", "NONE"]
         with terminal(home, command, env, tmux) as fd:
             exercise(home, fd, tmux)
         mode = "tmux-256color set-clipboard=on xterm*:clipboard" if tmux else "direct"

@@ -41,7 +41,9 @@ local function completion()
     fuzzy = { implementation = "lua", prebuilt_binaries = { download = false } },
     sources = sources,
     completion = {
+      documentation = { window = { border = require("azalea.ui.theme").border } },
       menu = {
+        border = require("azalea.ui.theme").border,
         draw = {
           columns = options.icon_style == "ascii" and { { "label", "label_description", gap = 1 }, { "kind" } } or nil,
         },

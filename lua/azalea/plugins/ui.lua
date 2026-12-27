@@ -8,24 +8,8 @@ return {
     lazy = false,
     config = function()
       require("mini.icons").setup({ style = options.icon_style })
-      local line = require("mini.statusline")
-      local ui = require("azalea.ui")
-      ui.statusline_active = function()
-        local mode, hl = line.section_mode({ trunc_width = 100 })
-        return line.combine_groups({
-          { hl = hl, strings = { mode } },
-          {
-            hl = "MiniStatuslineDevinfo",
-            strings = { line.section_diagnostics({ trunc_width = 80 }), line.section_lsp({ trunc_width = 75 }) },
-          },
-          "%<",
-          { hl = "MiniStatuslineFilename", strings = { line.section_filename({ trunc_width = 120 }) } },
-          "%=",
-          { hl = "MiniStatuslineDevinfo", strings = { ui.status_segment() } },
-          { hl = hl, strings = { line.section_location({ trunc_width = 80 }) } },
-        })
-      end
-      line.setup({ content = { active = ui.statusline_active }, use_icons = options.icon_style == "glyph" })
+      require("azalea.ui.statusline").setup()
+      require("azalea.ui.welcome").setup()
       local buffers = require("mini.bufremove")
       buffers.setup()
       -- The non-forced path asks before discarding changes and keeps each split.
@@ -49,8 +33,5 @@ return {
     end,
   }),
   spec("devon.nvim", { lazy = false }),
-  spec("which-key.nvim", {
-    keys = { { "<leader>?", "<cmd>WhichKey<cr>", desc = "Show key mappings" } },
-    opts = { triggers = {} },
-  }),
+  require("azalea.ui.keys"),
 }
