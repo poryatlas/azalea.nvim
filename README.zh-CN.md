@@ -25,7 +25,7 @@
 
 ## 安装与恢复
 
-请准备 Neovim `>= 0.12.0`、Git `>= 2.17`、`flock`、GNU coreutils、`find`、`awk`、`rg`、`fd` 和 `fzf >= 0.36.0`。在 Neovim 配置和插件目录之外运行以下命令，使用独立的应用名 `azalea`，保留默认的 `nvim` 配置。安装时默认从 GitHub 获取插件，离线安装可指定[本地镜像](CONTRIBUTING.zh-CN.md#contributing-verification)。
+请准备 Neovim `>= 0.12.0`、Git `>= 2.17`、`flock`、GNU coreutils、`find`、`awk`、`rg`、`fd` 和 `fzf >= 0.36.0`。请选择下方一个版本安装，将源码放在 Neovim 配置和插件目录之外。两个版本使用独立的应用名，保留默认的 `nvim` 配置。安装时默认从 GitHub 获取插件，离线安装可指定[本地镜像](CONTRIBUTING.zh-CN.md#contributing-verification)。
 
 **稳定版 `v0.1.0`**
 
@@ -40,7 +40,7 @@ git clone --branch v0.1.0 --single-branch https://github.com/poryatlas/azalea.nv
 
 **开发版 `v0.2`**
 
-在本分支的检出目录根路径运行以下命令。单独使用 `azalea-v02`，可与稳定版并存。
+在检出本分支的仓库根目录运行以下命令。开发版使用 `azalea-v02`，可与稳定版并存。
 
 ```sh
 export NVIM_APPNAME=azalea-v02 &&

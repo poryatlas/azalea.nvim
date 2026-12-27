@@ -25,7 +25,7 @@ This branch contains the **unreleased `v0.2`**. The C/C++, Git and Tier-2 featur
 
 ## Installation and Restore
 
-Use Neovim `>= 0.12.0`, Git `>= 2.17`, `flock`, GNU coreutils, `find`, `awk`, `rg`, `fd`, and `fzf >= 0.36.0`. Run these commands outside your Neovim configuration and plugin directories. The separate app name `azalea` preserves your default `nvim` configuration. Installation fetches plugins from GitHub by default. For offline installation, supply [local mirrors](CONTRIBUTING.md#contributing-verification).
+Use Neovim `>= 0.12.0`, Git `>= 2.17`, `flock`, GNU coreutils, `find`, `awk`, `rg`, `fd`, and `fzf >= 0.36.0`. Choose one of the two versions below. Keep each checkout outside your Neovim configuration and plugin directories. Separate app names preserve your default `nvim` configuration. Installation fetches plugins from GitHub by default. For offline installation, supply [local mirrors](CONTRIBUTING.md#contributing-verification).
 
 **Stable release `v0.1.0`**
 
