@@ -99,8 +99,8 @@ local markdown = assert(package.loaded["render-markdown"])
 local state = require("render-markdown.state")
 local buf = api.nvim_get_current_buf()
 local ns = assert(api.nvim_get_namespaces()["render-markdown.nvim"])
-local function rendered(enabled)
-  assert(markdown.get() and markdown.get(buf) == enabled)
+local function rendered(enabled, global)
+  assert(markdown.get() == (global ~= false) and markdown.get(buf) == enabled)
   assert(
     vim.wait(2000, function()
       local marks = api.nvim_buf_get_extmarks(buf, ns, 0, -1, {})
@@ -124,6 +124,21 @@ assert(state.ignore(buf) and not context.config.on_attach(buf))
 rendered(false)
 options.largefile.max_lines = limit
 vim.cmd.edit()
+rendered(true)
+vim.cmd.AzaleaPlainRead()
+vim.cmd("RenderMarkdown disable")
+vim.cmd.edit()
+rendered(false, false)
+-- A local override can also be on while the global default stays off.
+vim.cmd("RenderMarkdown buf_toggle")
+rendered(true, false)
+vim.cmd.AzaleaPlainRead()
+rendered(false, false)
+vim.cmd.edit()
+rendered(true, false)
+vim.cmd("RenderMarkdown buf_toggle")
+rendered(false, false)
+vim.cmd("RenderMarkdown enable")
 rendered(true)
 vim.cmd("RenderMarkdown buf_toggle")
 rendered(false)
@@ -223,15 +238,57 @@ if native.probe("codediff") then
     return root and applied
   end))
   assert(root == dir and applied == true and vim.fn.readfile(vim.env.HOME .. "/patch")[1] == "sample patch")
-  options.projects[dir] = nil
-  local engine = native.engine
+  -- Use the real CodeDiff command tree and completion callbacks. Stub only
+  -- the native renderer and the final status request that would open a tab.
+  local engine, status = native.engine, git.get_status_with_line_stats
   native.engine = function()
     return true
   end
-  vim.cmd("CodeDiff")
-  native.engine = engine
+  package.loaded["codediff.core.diff"] = {}
+  local selected
+  git.get_status_with_line_stats = function(repo)
+    selected = repo
+  end
+  local quoted = vim.fn.fnameescape(dir)
+  local function check_repo(option)
+    local line = "CodeDiff " .. option .. quoted
+    selected = nil
+    vim.cmd(line)
+    assert(
+      vim.wait(2000, function()
+        return selected == dir
+      end),
+      line
+    )
+    assert(vim.list_contains(vim.fn.getcompletion(line .. " bound", "cmdline"), "bound-branch"), line)
+  end
+  for _, option in ipairs({ "-C ", "--repo=", "--repo ", "-C=", "-C" }) do
+    check_repo(option)
+  end
+  local missing = options.toolchains.git
+  local other = vim.env.HOME .. "/unrelated"
+  vim.fn.mkdir(other, "p")
+  options.projects[other] = { toolchains = { git = missing } }
+  options.toolchains.git = prev
+  check_repo("-C ")
+  vim.cmd("noautocmd file " .. vim.fn.fnameescape(other .. "/file"))
+  check_repo("--repo=")
+  for _, line in ipairs({ "CodeDiff", "CodeDiff -- -C", "CodeDiff -- --repo=" .. quoted }) do
+    warning = nil
+    vim.cmd(line)
+    assert(warning and warning:find(missing, 1, true), line)
+  end
+  vim.cmd("noautocmd enew!")
+  local bad = "CodeDiff -C " .. vim.fn.fnameescape(other)
+  warning = nil
+  vim.cmd(bad)
+  assert(warning and warning:find(missing, 1, true))
+  assert(vim.tbl_isempty(vim.fn.getcompletion(bad .. " HE", "cmdline")))
+  options.projects[other], options.projects[dir] = nil, nil
+  options.toolchains.git = missing
+  package.loaded["codediff.core.diff"] = nil
+  native.engine, git.get_status_with_line_stats = engine, status
   vim.notify = notify
-  assert(warning:find(options.toolchains.git, 1, true))
   local blocked_git
   git.apply_patch(dir, "ignored", {}, function(err)
     blocked_git = err

@@ -107,12 +107,17 @@ local function sync_markdown(buf)
   local flags = vim.b[buf]
   if flags.azalea_plain_read or flags.azalea_largefile then
     if markdown.get(buf) then
-      flags.azalea_resume_markdown = true
+      -- A buffer can be explicitly enabled even with a disabled global default.
+      flags.azalea_markdown_global = markdown.get()
       api.nvim_buf_call(buf, markdown.buf_disable)
     end
-  elseif flags.azalea_resume_markdown then
-    flags.azalea_resume_markdown = nil
-    api.nvim_buf_call(buf, markdown.buf_enable)
+  elseif flags.azalea_markdown_global ~= nil then
+    -- A global toggle while suspended already updated all attached buffers.
+    local unchanged = flags.azalea_markdown_global == markdown.get()
+    flags.azalea_markdown_global = nil
+    if unchanged and not markdown.get(buf) then
+      api.nvim_buf_call(buf, markdown.buf_enable)
+    end
   end
 end
 

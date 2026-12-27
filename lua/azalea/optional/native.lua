@@ -54,25 +54,20 @@ end
 
 function M.codediff()
   local ok, reason = M.probe("codediff")
+  local git
   if ok then
-    ok, reason = pcall(require("azalea.optional.codediff_git"))
+    git = require("azalea.optional.codediff_git")
+    ok, reason = pcall(git.setup)
   end
   if not ok then
     unavailable("CodeDiff", reason)
     unavailable("VscodeDiff", reason)
     return
   end
-  local tools = require("azalea.core.toolchains")
   local ascii = require("azalea.config").options.icon_style == "ascii"
   require("codediff").setup({
     explorer = { icons = ascii and { folder_closed = "+", folder_open = "-" } or nil },
   })
-  -- A broken current project must not make CodeDiff retry in an unrelated
-  -- cwd. Explicit repository overrides are resolved by the job adapter.
-  local function git_error()
-    local project, err = tools.project()
-    return err or tools.git(project or vim.fn.getcwd()).error
-  end
   -- Loading codediff.commands itself requires the engine. Dispatch only
   -- explicit installation requests before loading that module.
   local function run(opts)
@@ -94,11 +89,9 @@ function M.codediff()
     if not found then
       return vim.notify(hint, vim.log.levels.WARN)
     end
-    if not vim.tbl_contains(opts.fargs, "-C") and not vim.tbl_contains(opts.fargs, "--repo") then
-      local reason = git_error()
-      if reason then
-        return vim.notify(reason, vim.log.levels.WARN)
-      end
+    local _, git_error = git.target(opts.fargs)
+    if git_error then
+      return vim.notify(git_error, vim.log.levels.WARN)
     end
     local loaded, err = pcall(require, "codediff.core.diff")
     if not loaded then
@@ -111,11 +104,11 @@ function M.codediff()
       nargs = "*",
       bang = true,
       range = true,
-      complete = function(arg, line)
-        if not M.engine() or git_error() or not pcall(require, "codediff.core.diff") then
+      complete = function(arg, line, pos)
+        if not M.engine() or not pcall(require, "codediff.core.diff") then
           return line:match("^%s*%S+%s+%S*$") and vim.startswith("install", arg) and { "install" } or {}
         end
-        return require("codediff.commands").complete(arg, line)
+        return git.complete(arg, line, pos)
       end,
     })
   end

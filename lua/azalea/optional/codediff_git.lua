@@ -2,6 +2,69 @@
 -- references to them across modules. Keep its argv, callbacks and stdin
 -- handling, and scope executable resolution to those functions only.
 local tools = require("azalea.core.toolchains")
+local M = {}
+local completion_dir
+
+-- Reuse the pinned parser for separated and inline options, repeated flags
+-- and the -- delimiter. Only the value of the global repo option matters
+-- here. Leave subcommand validation and argument dispatch to CodeDiff.
+local ap = require("codediff.core.argparse")
+local selector = ap.new("CodeDiff")
+  :arg(ap.Arg.new("repo"):long("repo"):short("C"))
+  :arg(ap.Arg.new("base"):long("base"):short("b"))
+  :arg(ap.Arg.new("remote"):long("remote"))
+  :arg(ap.Arg.flag("reverse"):long("reverse"):short("r"))
+  :arg(ap.Arg.new("operands"):action(ap.action.APPEND))
+for _, flag in ipairs({ "inline", "side-by-side", "exit-on-close", "staged", "cached", "all" }) do
+  selector:arg(ap.Arg.flag(flag):long(flag))
+end
+
+function M.target(args)
+  local matches, err = selector:parse(args)
+  if not matches then
+    return nil, tostring(err)
+  end
+  local dir = require("codediff.commands.parse").to_global_opts(matches).repo
+  if not dir then
+    local project, reason = tools.project()
+    if reason then
+      return nil, reason
+    end
+    dir = project or vim.fn.getcwd()
+  end
+  return dir, tools.git(dir).error
+end
+
+function M.complete(arg, line, pos)
+  -- Neovim unescapes whitespace in opts.fargs. Use the same Ex parser here.
+  local parsed = vim.api.nvim_parse_cmd(line:sub(1, pos), {})
+  local args = parsed.args
+  if arg ~= "" then
+    table.remove(args)
+  end
+  local dir, err = M.target(args)
+  if err then
+    if not dir and (args[#args] == "-C" or args[#args] == "--repo") then
+      return vim.fn.getcompletion(arg, "dir")
+    end
+    return {}
+  end
+  -- The plugin splits prior tokens on whitespace, but only uses their
+  -- shapes for completion. Preserve escaped paths as single tokens.
+  local prior = { parsed.cmd }
+  for _, token in ipairs(args) do
+    prior[#prior + 1] = token:gsub("%s", "_")
+  end
+  local commands = require("codediff.commands")
+  local saved = completion_dir
+  completion_dir = dir
+  local ok, values = pcall(commands.complete, arg, table.concat(prior, " ") .. " " .. arg)
+  completion_dir = saved
+  if not ok then
+    error(values)
+  end
+  return values
+end
 
 local function bind(argv, cwd)
   assert(argv[1] == "git", "Unexpected CodeDiff process, check the pinned Git adapter")
@@ -18,6 +81,12 @@ local function bind(argv, cwd)
 end
 
 local function systemlist(argv)
+  -- 4.2.2 seeds revision completion from getcwd() even with --repo.
+  -- Replace only that synchronous probe. Subsequent ref queries already
+  -- receive the discovered root, and no window or process cwd changes.
+  if completion_dir and argv[2] == "-C" and argv[5] == "--show-toplevel" then
+    argv[3] = completion_dir
+  end
   if bind(argv) then
     -- CodeDiff treats an empty list as a failed root lookup or no candidates.
     return {}
@@ -42,7 +111,7 @@ local function system(argv, opts, done)
   return vim.system(argv, opts, done)
 end
 
-local function setup()
+function M.setup()
   local runner = require("codediff.core.git.runner")
   local repository = require("codediff.core.git.repository")
   local worktree = require("codediff.core.git.worktree")
@@ -62,4 +131,4 @@ local function setup()
   scope(worktree.apply_patch)
 end
 
-return setup
+return M
