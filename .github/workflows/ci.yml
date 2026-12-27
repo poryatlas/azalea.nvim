@@ -451,7 +451,8 @@ jobs:
           set -eu
           sudo apt-get update
           sudo apt-get install -y fzf ripgrep fd-find util-linux strace tmux build-essential cmake clangd clang-format shellcheck
-          if apt-cache show ccls >/dev/null 2>&1; then
+          # APT may know the package name even when no version can be installed.
+          if LC_ALL=C apt-cache policy ccls | grep -Eq '^[[:space:]]*Candidate:[[:space:]]+[0-9]'; then
             sudo apt-get install -y ccls
           else
             echo '::warning::ccls is unavailable in the runner repositories'
