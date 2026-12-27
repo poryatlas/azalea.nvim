@@ -26,10 +26,12 @@
 Use Neovim `>= 0.12.0`, Git `>= 2.17`, `flock`, GNU coreutils, `find`, `awk`, `rg`, `fd`, and `fzf >= 0.36.0`. Run these commands outside your Neovim configuration and plugin directories. The separate app name `azalea` preserves your default `nvim` configuration. Installation fetches plugins from GitHub by default. For offline installation, supply [local mirrors](CONTRIBUTING.md#contributing-verification).
 
 ```sh
-git clone --branch v0.1.0 --single-branch https://github.com/poryatlas/azalea.nvim.git
-cd azalea.nvim
-export NVIM_APPNAME=azalea
-sh install.sh --check && sh install.sh --install && nvim .
+git clone --branch v0.1.0 --single-branch https://github.com/poryatlas/azalea.nvim.git &&
+  cd ./azalea.nvim &&
+  export NVIM_APPNAME=azalea &&
+  sh install.sh --check &&
+  sh install.sh --install &&
+  nvim .
 ```
 
 Run `:checkhealth azalea` inside Neovim. Press `<Space>?` for key mappings, `<Space>ff` to find files, or `<Space>fg` to search text. In a new terminal, start with `NVIM_APPNAME=azalea nvim .`.
