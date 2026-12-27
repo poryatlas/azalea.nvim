@@ -109,6 +109,8 @@ Move between hunks with `]c` and `[c`. Use `<Space>hp` to preview a hunk (`Esc` 
 In `v0.2`, start `nvim` with no file or directory to see centered shortcut hints. The first keystroke dismisses them without modifying the buffer. The default ASCII labels need no icon font.
 
 - Press `<Space>?` for project shortcuts grouped by task. Use `Backspace` to go up one level and `Esc` to close. Run `:WhichKey` for the full list.
+- Save the project session with `<Space>ss` and restore it with `<Space>sl`. If a buffer has unsaved changes, Azalea names it and keeps the current layout. Save your work and try again.
+- Press `K` on a symbol to see LSP documentation and `Esc` to close it. The statusline shows `[Large]` when large-file mode limits background work. This mode still allows editing.
 - Press `<Space>tt` to open the shared terminal. To hide it and keep the shell running, press `Ctrl-\` then `Ctrl-N` to leave Terminal mode, followed by `<Space>tt`.
 
 Azalea pins [`poryatlas/devon.nvim` `v0.2.1`](https://github.com/poryatlas/devon.nvim/releases/tag/v0.2.1). This version preserves the first character typed immediately after opening a prompt from Terminal mode. Devon provides native layouts, trees, multilingual tables, streaming logs, live filters, and Cancel-default confirmation. Azalea's thin `lua/azalea/ui/` bridge configures Devon once, registers the Core `mini.input` and `fzf-lua` global prompts, and displays Devon's single-line progress in `mini.statusline`. Standalone clients use `require("devon")` directly and inherit the host's styling and progress integration when running inside Azalea. See the [Base UI contract](docs/PRD.md#base-ui) and [toolkit design](docs/UI_TOOLKIT_DESIGN.md).

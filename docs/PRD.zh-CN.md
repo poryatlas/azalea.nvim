@@ -29,7 +29,7 @@ API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。将已�
 | LSP 与列表 | 原生 `vim.lsp.config`、`vim.lsp.enable`、`vim.diagnostic`、quickfix 和位置列表。 |
 | 撤销 | `<leader>uu` 按需执行 `:packadd nvim.undotree`。只允许在关闭 `readonly` 的普通可修改缓冲区使用，因为即使设为 `readonly`，Undotree 中移动光标仍会改变撤销状态。 |
 | 差异 | 原生 diff 使用 `inline:char,linematch:40`。记录 `:packadd nvim.difftool` 的用法，并建议在独立标签页使用。 |
-| 会话与终端 | 用 `<leader>ss` 通过 `:mksession` 保存项目会话，用 `<leader>sl` 加载。用 `<leader>tt` 切换同一个 `:terminal` 分割窗口。 |
+| 会话与终端 | 用 `<leader>ss` 通过 `:mksession` 保存项目会话，用 `<leader>sl` 加载。执行会话脚本前检查未保存的修改，包括隐藏和未命名的缓冲区。发现修改时指出相应缓冲区，保留布局、光标和选项。用 `<leader>tt` 切换同一个 `:terminal` 分割窗口。 |
 | 终端界面 | SSH 默认使用纯键盘和仅复制的 OSC 52。提供大文件阅读模式。实验性 `vim._core.ui2` 保持关闭。 |
 
 <a name="installer-contract"></a>
@@ -76,6 +76,8 @@ API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。将已�
 | 通知与进度 | Devon 将一次性消息委托给配置的通知渲染器，并按键跟踪并发进度。单行 `mini.statusline` 段显示最近更新的条目及其他活动条目的数量。此段显示 LSP 和工具操作进度，并转义字面 `%`。`mini.statusline.section_lsp()` 只显示已附加的客户端数量。可选的 `mini.notify` 使用紧凑无边框样式，并设 `lsp_progress.enable = false`，以避免同名客户端的进度令牌冲突。 |
 
 窄屏下精简状态行，保留易于辨认的 Oil、Aerial、Git 索引和共享终端标识。常规文件预留一列符号，避免诊断或 Git 标记出现时正文横移。使用 Catppuccin 时提高补全选中项的对比度。
+
+大文件模式显示 `[Large]`，与只读标志分开。窗口工作目录内的文件使用相对路径，Oil 改名后也遵守此规则，窄分屏中只显示文件名。可在源窗口或悬浮窗内按 `Esc` 关闭 LSP 悬浮文档，保留用户已有的按键映射。
 
 全局 `vim.o.winborder` 保持默认未设置值 `""`。锁定的 `folke/lazy.nvim` `v11.17.5` 的 `lazy_backdrop` 会继承全局选项，非空边框会使遮罩缩框。默认空值也保留可选 Tier-3 `leetcode.nvim` 所用 `NuiLayout` 容器的布局。Devon 为每个浮窗显式指定边框，Azalea 分别为 Devon 可见浮窗、`mini.input`、Blink、诊断浮窗和 Git 变更块预览设置 `"rounded"`。Devon 对结构容器以及屏幕过小时无法容纳边框的浮窗使用 `"none"`。[工具包设计](UI_TOOLKIT_DESIGN.md)
 

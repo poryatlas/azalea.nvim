@@ -29,7 +29,7 @@ The API floor is **Neovim >= 0.12.0** and the reference version is **0.12.6**. K
 | LSP and lists | Native `vim.lsp.config`, `vim.lsp.enable`, `vim.diagnostic`, quickfix, and location lists. |
 | Undo | `<leader>uu` loads `:packadd nvim.undotree` on demand. Restrict it to ordinary modifiable buffers with `readonly` off because Undotree cursor motion mutates undo state even with `readonly` set. |
 | Diff | Native diff uses `inline:char,linematch:40`. Document `:packadd nvim.difftool` and recommend a dedicated tab. |
-| Session and terminal | Use `<leader>ss` to save a project session with `:mksession` and `<leader>sl` to load it. Toggle one shared `:terminal` split with `<leader>tt`. |
+| Session and terminal | Use `<leader>ss` to save a project session with `:mksession` and `<leader>sl` to load it. Check for unsaved changes, including hidden and unnamed buffers, before running the session script. If any are found, identify the buffer and keep the layout, cursor and options intact. Toggle one shared `:terminal` split with `<leader>tt`. |
 | Terminal UI | Keyboard-only SSH and copy-only OSC 52 by default. Provide the large-file reading tier. Keep experimental `vim._core.ui2` off. |
 
 <a name="installer-contract"></a>
@@ -76,6 +76,8 @@ Set `install.missing = false` and `checker.enabled = false` in `lazy.nvim`. Ordi
 | Notifications and progress | Devon delegates one-shot messages to the configured notification renderer and tracks concurrent keyed progress. The most recently updated item appears in a single `mini.statusline` segment with a count of other active items. The segment displays LSP and tool-action progress and escapes literal `%`. `mini.statusline.section_lsp()` reports only the attached client count. Opt-in `mini.notify` is compact and borderless with `lsp_progress.enable = false` to avoid token collisions across same-name clients. |
 
 On narrow screens, simplify the statusline while keeping Oil, Aerial, the Git index and the shared terminal easy to identify. Reserve one sign column in regular files so diagnostics and Git signs do not shift the text. Use high contrast for the selected completion item with Catppuccin.
+
+Show `[Large]` in large-file mode independently of the read-only flag. For files under the window's working directory, use relative paths even after an Oil rename, or just the filename in narrow splits. Let `Esc` close LSP hover documentation from the source window or the hover itself without replacing user mappings.
 
 Leave global `vim.o.winborder` unset at `""`. The locked `folke/lazy.nvim` `v11.17.5` `lazy_backdrop` inherits the global option, and a non-empty border shrinks its backdrop frame. The empty default also preserves the `NuiLayout` containers used by optional Tier-3 `leetcode.nvim`. Devon specifies a border on every float. Azalea sets `"rounded"` individually for visible Devon floats, `mini.input`, Blink, diagnostic floats and Git hunk previews. Devon uses `"none"` for structural containers and as a fallback on tiny screens. [Toolkit design](UI_TOOLKIT_DESIGN.md)
 

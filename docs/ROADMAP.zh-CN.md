@@ -54,6 +54,7 @@ Azalea.nvim [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.
 - 通过 `nvim-lspconfig` 使用原生 `vim.lsp.config` 与 `vim.lsp.enable`，首次 LSP 初始化前注册 `blink.cmp` 补全能力，并通过 `conform.nvim` 显式格式化。默认用 `clangd`，项目可显式启用 `ccls -v=-2`，并保持 `autoformat = false`。
 - 使用 `gitsigns.nvim` 处理缓冲区变更块，使用 `vim-fugitive` 处理仓库工作流。交付全部 Tier-2 可选模块，即 **12 个仓库和 4 个同仓 `mini.nvim` 模块**，默认关闭所有开关。
 - 空白交互启动时居中显示快捷键提示，按用途对项目快捷键分组，在窄屏上精简状态行。默认界面无需图标字体。
+- 有未保存修改时取消会话加载，保留草稿和窗口布局。LSP 悬浮文档支持用 `Esc` 关闭，窄窗口中也能辨认大文件标记和改名后的文件。
 
 <a name="v02-exit-criteria"></a>
 

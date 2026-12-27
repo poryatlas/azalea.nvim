@@ -109,6 +109,8 @@ return {
 在 `v0.2` 中，不带文件或目录参数启动 `nvim` 时，空白页面会居中显示快捷键提示。按任意键即可收起提示，提示本身不会修改缓冲区。默认 ASCII 标签无需图标字体。
 
 - 按 `<Space>?` 查看按用途分组的项目快捷键，按 `Backspace` 逐级返回，按 `Esc` 关闭。用 `:WhichKey` 查看完整键位表。
+- 用 `<Space>ss` 保存项目会话，用 `<Space>sl` 恢复。若有未保存的修改，Azalea 会提示对应的缓冲区并保留当前布局。保存修改后再试即可。
+- 在符号上按 `K` 查看 LSP 文档，按 `Esc` 关闭。状态行显示 `[Large]` 时，大文件模式会减少后台处理，仍可正常编辑。
 - 按 `<Space>tt` 打开共享终端。要收起窗口并保留正在运行的 shell，依次按 `Ctrl-\` 和 `Ctrl-N` 退出终端输入模式，再按 `<Space>tt`。
 
 Azalea 锁定了 [`poryatlas/devon.nvim` `v0.2.1`](https://github.com/poryatlas/devon.nvim/releases/tag/v0.2.1)。在终端输入模式下打开提示框并立即输入时，该版本会保留首字符。Devon 提供原生布局、树、多语言表格、流式日志、实时筛选和默认选中取消的确认框。Azalea 通过精简的 `lua/azalea/ui/` 桥接层配置 Devon 一次，注册 Core 的 `mini.input` 与 `fzf-lua` 全局交互，并在 `mini.statusline` 中显示 Devon 的单行进度。独立客户端直接使用 `require("devon")`，在 Azalea 中运行时自动沿用宿主样式和进度集成。见 [Base UI 约定](docs/PRD.zh-CN.md#base-ui)与[工具包设计](docs/UI_TOOLKIT_DESIGN.md)。
