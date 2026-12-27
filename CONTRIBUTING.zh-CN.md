@@ -120,10 +120,13 @@ unshare -rn true && sh tests/run.sh --unit
 
 另外将 `AZALEA_PARSER_CACHE` 导出为仓库外尚不存在的绝对目录，先联网运行 `"$NVIM_0120" --headless -u NONE -i NONE --noplugin -l scripts/parsers.lua --prepare`。解析器需要 tar 和 C 编译器。真实项目测试需要 CMake、C/C++ 编译器、clangd 和 clang-format。请安装 ccls 和 ShellCheck 以覆盖额外场景。
 
+升级回归使用 Neovim `0.12.6`。请确保本地 Git 历史包含 [`v0.1.0` 的发布提交](docs/V0.1_RELEASE.zh-CN.md#release-record)，以便离线导出旧版安装器。
+
 ```sh
 (
   set -eu
   python3 tests/mirrors.py
+  NVIM_BIN="$NVIM_0126" sh tests/upgrade.sh
   for bin in "$NVIM_0120" "$NVIM_0126" "$NVIM_0130"; do
     NVIM_BIN="$bin" sh tests/run.sh
     NVIM_BIN="$bin" sh tests/treesitter.sh

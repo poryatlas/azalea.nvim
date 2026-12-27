@@ -120,10 +120,13 @@ For full verification, follow the [acceptance guide](specs/002-v02-editor/quicks
 
 Also export `AZALEA_PARSER_CACHE` as a new absolute directory outside the checkout. With network access run `"$NVIM_0120" --headless -u NONE -i NONE --noplugin -l scripts/parsers.lua --prepare` once. Building parsers requires tar and a C compiler. Live projects need CMake, C/C++ compilers, clangd and clang-format. Install ccls and ShellCheck for the additional scenarios.
 
+The upgrade test uses Neovim `0.12.6`. Keep the [`v0.1.0` release commit](docs/V0.1_RELEASE.md#release-record) in the local Git history so the test can export the original installer offline.
+
 ```sh
 (
   set -eu
   python3 tests/mirrors.py
+  NVIM_BIN="$NVIM_0126" sh tests/upgrade.sh
   for bin in "$NVIM_0120" "$NVIM_0126" "$NVIM_0130"; do
     NVIM_BIN="$bin" sh tests/run.sh
     NVIM_BIN="$bin" sh tests/treesitter.sh

@@ -24,11 +24,16 @@ The [contributor guide](../../CONTRIBUTING.md#contributing-verification) lists t
 | Command with NVIM_BIN exported | Evidence |
 | --- | --- |
 | `sh tests/run.sh` | Unit, installed Core, Base UI, standalone Devon, editor profiles, installer faults and recovery. Use `--editor` to run just the Git, language and opt-in suites. |
+| `sh tests/upgrade.sh` | On Neovim 0.12.6, export the released v0.1.0 installer from local Git history. Upgrade from 9 to 16 plugins and restore both receipts in order. |
 | `sh tests/treesitter.sh` | Separate builds, missing and damaged assets, rejected replacement, C and C++ without compilers, servers or a Tree-sitter CLI on the editing PATH. |
 | `sh tests/smoke.sh startup oil health` | Network namespace and child process IP socket tracing for ordinary startup, opening a directory and checking health. |
 | `python3 tests/pty_osc52_spec.py` | Direct and tmux PTY, copy bytes, cached paste, absence of clipboard queries, Devon resize, input and focus. |
 | `sh tests/timing.sh` | Empty and reused application cache, plus the first result in the real file picker. |
 | `unshare -rn -- sh tests/live.sh` | Build disposable CMake projects and check actual language clients, compiler flags, diagnostics, completion and formatting. |
+
+The editor suite tests both module loading and plugin setup failures before publication, application-specific profiles and Git bindings. The live suite renames a buffer into an uncreated directory in a second project, rechecks the filetype and returns to the original project. Only the matching language client should be attached at each step.
+
+The CodeDiff tests simulate explicit installation requests without downloading binaries. When changing its pin, recheck the four Git entry points in `lua/azalea/optional/codediff_git.lua` against the new upstream version. For Gitsigns, check that any flags enabled at the Git 2.17 compatibility floor still work on all supported versions.
 
 ## Local evidence on 2026-12-27
 

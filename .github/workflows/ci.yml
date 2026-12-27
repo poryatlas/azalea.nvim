@@ -531,6 +531,9 @@ jobs:
             offline env NVIM_LOG_FILE=/dev/null "$nvim_bin" --headless -u NONE -i NONE --noplugin -l "$scratch/syntax.lua" "$scratch/lua-files.bin"
 
             offline sh tests/run.sh --isolated
+            if [ "$nvim_bin" = "$NVIM_0126" ]; then
+              offline sh tests/upgrade.sh --isolated
+            fi
             offline sh tests/treesitter.sh --isolated
             offline python3 tests/pty_osc52_spec.py --isolated
             offline sh tests/smoke.sh --isolated startup oil health
