@@ -54,29 +54,55 @@ end
 
 function M.codediff()
   local ok, reason = M.probe("codediff")
+  if ok then
+    ok, reason = pcall(require("azalea.optional.codediff_git"))
+  end
   if not ok then
     unavailable("CodeDiff", reason)
     unavailable("VscodeDiff", reason)
     return
   end
+  local tools = require("azalea.core.toolchains")
   local ascii = require("azalea.config").options.icon_style == "ascii"
   require("codediff").setup({
     explorer = { icons = ascii and { folder_closed = "+", folder_open = "-" } or nil },
   })
-  -- Leave the plugin's range, bang and command completion intact. The
-  -- engine is optional and only an explicit install may acquire it.
+  -- A broken current project must not make CodeDiff retry in an unrelated
+  -- cwd. Explicit repository overrides are resolved by the job adapter.
+  local function git_error()
+    local project, err = tools.project()
+    return err or tools.git(project or vim.fn.getcwd()).error
+  end
+  -- Loading codediff.commands itself requires the engine. Dispatch only
+  -- explicit installation requests before loading that module.
   local function run(opts)
-    if opts.fargs[1] ~= "install" and opts.fargs[1] ~= "install!" then
-      local found, hint = M.engine()
-      if not found then
-        vim.notify(hint, vim.log.levels.WARN)
-        return
+    local sub = opts.fargs[1]
+    if sub == "install" or sub == "install!" then
+      if #opts.fargs ~= 1 then
+        return vim.notify("Usage: :CodeDiff install[!]", vim.log.levels.ERROR)
       end
-      local loaded, err = pcall(require, "codediff.core.diff")
-      if not loaded then
-        vim.notify("Rebuild the CodeDiff library for this host. " .. tostring(err), vim.log.levels.WARN)
-        return
+      local installer = require("codediff.core.installer.libvscode_diff")
+      local installed, err = installer.install({ force = opts.bang or sub == "install!", silent = false })
+      if installed then
+        vim.notify("CodeDiff engine installed. Restart Neovim.", vim.log.levels.INFO)
+      else
+        vim.notify("CodeDiff installation failed: " .. (err or "unknown error"), vim.log.levels.ERROR)
       end
+      return
+    end
+    local found, hint = M.engine()
+    if not found then
+      return vim.notify(hint, vim.log.levels.WARN)
+    end
+    if not vim.tbl_contains(opts.fargs, "-C") and not vim.tbl_contains(opts.fargs, "--repo") then
+      local reason = git_error()
+      if reason then
+        return vim.notify(reason, vim.log.levels.WARN)
+      end
+    end
+    local loaded, err = pcall(require, "codediff.core.diff")
+    if not loaded then
+      return vim.notify("Rebuild the CodeDiff library for this host. " .. tostring(err), vim.log.levels.WARN)
     end
     require("codediff.commands").vscode_diff(opts)
   end
@@ -86,6 +112,9 @@ function M.codediff()
       bang = true,
       range = true,
       complete = function(arg, line)
+        if not M.engine() or git_error() or not pcall(require, "codediff.core.diff") then
+          return line:match("^%s*%S+%s+%S*$") and vim.startswith("install", arg) and { "install" } or {}
+        end
         return require("codediff.commands").complete(arg, line)
       end,
     })

@@ -19,7 +19,12 @@ function M.setup()
       vim.notify("Use :AzaleaLint in a shell buffer without an attached LSP", vim.log.levels.WARN)
       return
     end
-    local tool = tools.resolve("shellcheck", { root = tools.project() })
+    local project, err = tools.project()
+    if err then
+      vim.notify(err, vim.log.levels.WARN)
+      return
+    end
+    local tool = tools.resolve("shellcheck", { root = project })
     if tool.status ~= "ok" then
       vim.notify(tool.error, vim.log.levels.WARN)
       return

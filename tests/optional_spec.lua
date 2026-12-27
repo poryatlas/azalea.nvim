@@ -90,13 +90,46 @@ assert(package.loaded.quicker and not require("quicker.config").highlight.load_b
 assert(not require("quicker.config").edit.enabled)
 vim.cmd.cclose()
 assert(not package.loaded["render-markdown"])
-vim.bo.filetype = "markdown"
+local document = vim.env.HOME .. "/notes.md"
+assert(vim.fn.writefile({ "# First heading", "", "**Second**", "", "# Last heading" }, document) == 0)
+vim.cmd.AzaleaPlainRead(document)
+assert(vim.b.azalea_plain_read and not package.loaded["render-markdown"])
+vim.cmd.edit()
 local markdown = assert(package.loaded["render-markdown"])
 local state = require("render-markdown.state")
 local buf = api.nvim_get_current_buf()
-local was_enabled = markdown.get(buf)
+local ns = assert(api.nvim_get_namespaces()["render-markdown.nvim"])
+local function rendered(enabled)
+  assert(markdown.get() and markdown.get(buf) == enabled)
+  assert(
+    vim.wait(2000, function()
+      local marks = api.nvim_buf_get_extmarks(buf, ns, 0, -1, {})
+      return vim.wo.conceallevel == (enabled and 3 or 0) and (#marks > 0) == enabled
+    end),
+    "Unexpected Markdown decorations"
+  )
+end
+rendered(true)
+vim.cmd.AzaleaPlainRead()
+rendered(false)
+vim.cmd.normal({ "G", bang = true })
+api.nvim_exec_autocmds("CursorMoved", { buffer = buf })
+rendered(false)
+vim.cmd.edit()
+rendered(true)
+local limit = options.largefile.max_lines
+options.largefile.max_lines = api.nvim_buf_line_count(buf)
+vim.cmd.edit()
+assert(state.ignore(buf) and not context.config.on_attach(buf))
+rendered(false)
+options.largefile.max_lines = limit
+vim.cmd.edit()
+rendered(true)
 vim.cmd("RenderMarkdown buf_toggle")
-assert(markdown.get(buf) ~= was_enabled)
+rendered(false)
+vim.cmd.AzaleaPlainRead()
+vim.cmd.edit()
+rendered(false)
 local function check_ascii(value)
   if type(value) == "string" then
     assert(not value:find("[\128-\255]"), value)
@@ -109,9 +142,7 @@ end
 for _, key in ipairs({ "heading", "bullet", "checkbox", "link", "callout", "pipe_table", "quote", "dash" }) do
   check_ascii(state.config[key])
 end
-vim.b.azalea_largefile = true
-assert(state.ignore(buf) and not context.config.on_attach(buf))
-vim.b.azalea_largefile = nil
+vim.cmd.bwipeout()
 vim.cmd.enew()
 vim.bo.filetype = "lua"
 assert(package.loaded.lazydev and vim.fn.exists(":LazyDev") == 2)
@@ -129,7 +160,9 @@ assert(not report:find("ERROR") and report:find("codediff.nvim verified", 1, tru
 assert(report:find("friendly-snippets verified", 1, true) and report:find("mason.nvim verified", 1, true))
 assert(not package.loaded.mason and not package.loaded.codediff)
 vim.cmd.bwipeout()
+local system, systemlist = vim.system, vim.fn.systemlist
 require("lazy").load({ plugins = { "mason.nvim", "codediff.nvim" } })
+assert(vim.system == system and vim.fn.systemlist == systemlist)
 assert(vim.fn.exists(":CodeDiff") == 2 and vim.fn.exists(":Mason") == 2)
 if require("azalea.optional.native").probe("mason") then
   assert(require("mason").has_setup and require("mason.settings").current.PATH == "skip")
@@ -145,9 +178,70 @@ if native.probe("codediff") then
     warning = msg
   end
   vim.cmd("CodeDiff file a.txt b.txt")
-  vim.notify = notify
   assert(warning and warning:find("CodeDiff install", 1, true))
-  assert(not package.loaded["codediff.core.diff"])
+  assert(vim.deep_equal(vim.fn.getcompletion("CodeDiff ins", "cmdline"), { "install" }))
+  local installer = require("codediff.core.installer.libvscode_diff")
+  local install, requests = installer.install, {}
+  installer.install = function(opts)
+    requests[#requests + 1] = opts.force
+    return true
+  end
+  vim.cmd("CodeDiff install")
+  vim.cmd("CodeDiff install!")
+  vim.cmd("CodeDiff! install")
+  installer.install = install
+  assert(vim.deep_equal(requests, { false, true, true }))
+  assert(not package.loaded["codediff.core.diff"] and not package.loaded["codediff.commands"])
+
+  -- All four Git entry points use the job's repository, even from another cwd.
+  local git = require("codediff.core.git")
+  local dir = vim.env.HOME .. "/CodeDiff project"
+  local executable = dir .. "/bound git"
+  vim.fn.mkdir(dir, "p")
+  vim.fn.writefile({
+    "#!/bin/sh",
+    [[case "$*" in]],
+    [[  *--show-toplevel) echo "$HOME/CodeDiff project" ;;]],
+    [[  *--branches*) echo bound-branch ;;]],
+    [[  apply*) cat >"$HOME/patch" ;;]],
+    [[esac]],
+  }, executable)
+  assert(vim.fn.setfperm(executable, "rwx------") == 1)
+  local prev = options.toolchains.git
+  options.toolchains.git = dir .. "/missing"
+  options.projects[dir] = { toolchains = { git = executable } }
+  assert(git.get_git_root_sync(dir) == dir)
+  assert(vim.list_contains(git.get_rev_candidates(dir), "bound-branch"))
+  local root, applied
+  git.get_git_root(dir, function(err, result)
+    root = err or result
+  end)
+  git.apply_patch(dir, "sample patch", {}, function(err)
+    applied = err or true
+  end)
+  assert(vim.wait(2000, function()
+    return root and applied
+  end))
+  assert(root == dir and applied == true and vim.fn.readfile(vim.env.HOME .. "/patch")[1] == "sample patch")
+  options.projects[dir] = nil
+  local engine = native.engine
+  native.engine = function()
+    return true
+  end
+  vim.cmd("CodeDiff")
+  native.engine = engine
+  vim.notify = notify
+  assert(warning:find(options.toolchains.git, 1, true))
+  local blocked_git
+  git.apply_patch(dir, "ignored", {}, function(err)
+    blocked_git = err
+  end)
+  assert(vim.wait(2000, function()
+    return blocked_git ~= nil
+  end))
+  assert(blocked_git:find(options.toolchains.git, 1, true))
+  assert(vim.fn.readfile(vim.env.HOME .. "/patch")[1] == "sample patch")
+  options.toolchains.git = prev
   local blocked
   require("codediff.core.installer.watcher").ensure(function(binary, msg)
     blocked = not binary and msg:find("disabled")
@@ -173,6 +267,17 @@ assert(vim.wait(2000, function()
 end))
 api.nvim_exec_autocmds("LspAttach", { buffer = 0, data = { client_id = -1 }, group = "AzaleaLint" })
 assert(#vim.diagnostic.get(0, { namespace = ns }) == 0)
+local link = vim.env.HOME .. "/dangling-shell"
+assert(vim.uv.fs_symlink(link .. "-missing", link))
+vim.cmd.file(link .. "/script.sh")
+local original_notify, warning = vim.notify
+vim.notify = function(message)
+  warning = message
+end
+vim.cmd.AzaleaLint()
+vim.notify = original_notify
+assert(warning and warning:find(link, 1, true), "ShellCheck fell back to the host for a broken project path")
+vim.cmd.file(vim.env.HOME .. "/script.sh")
 options.toolchains.shellcheck = nil
 if vim.fn.executable("shellcheck") == 1 then
   api.nvim_buf_set_lines(0, 0, -1, false, { "#!/bin/sh", "echo $1" })
