@@ -20,24 +20,14 @@ local function workspace(buf)
   return tool.name, project or vim.fs.root(file, vim.lsp.config[tool.name].root_markers) or vim.fs.dirname(file)
 end
 
--- Neovim schedules process creation after root selection. Resolve from the
--- selected workspace at spawn time, never from the then-current buffer.
+-- Resolve from the selected workspace, never from the current window.
 local function spawn(dispatchers, config)
   local tool = tools.cpp(config.root_dir)
   assert(tool.status == "ok" and config.name == tool.name, tool.error or "C/C++ server binding changed")
   return vim.lsp.rpc.start(vim.list_extend({ tool.path }, tool.args), dispatchers, { cwd = config.root_dir })
 end
 
-local function detach_stale(buf, name, root)
-  for _, client in ipairs(vim.lsp.get_clients({ bufnr = buf, _uninitialized = true })) do
-    if client.config.cmd == spawn and (client.name ~= name or client.root_dir ~= root) then
-      vim.lsp.buf_detach_client(buf, client.id)
-    end
-  end
-end
-
-local function renamed(ev)
-  local buf = ev.buf
+local function start(buf)
   if not vim.api.nvim_buf_is_loaded(buf) then
     return
   end
@@ -46,13 +36,26 @@ local function renamed(ev)
     return
   end
   local server, root = workspace(buf)
-  -- A FileType start queued before :file can still have attached the old client.
-  detach_stale(buf, server, root)
   if server and vim.lsp.is_enabled(server) then
     local config = vim.deepcopy(vim.lsp.config[server])
     config.root_dir = root
     vim.lsp.start(config, { bufnr = buf, reuse_client = config.reuse_client })
   end
+end
+
+-- Neovim schedules another turn after root_dir calls on_dir. A :file between
+-- those two steps would send the new document to the old workspace. Coalesce
+-- both enabled servers and renames, then select and start in the same turn.
+local pending = {}
+local function queue_start(buf)
+  if pending[buf] then
+    return
+  end
+  pending[buf] = true
+  vim.schedule(function()
+    pending[buf] = nil
+    start(buf)
+  end)
 end
 
 function M.setup()
@@ -62,24 +65,26 @@ function M.setup()
     vim.lsp.config(server, {
       capabilities = capabilities,
       filetypes = { "c", "cpp" },
-      root_dir = function(buf, start)
-        local selected, root = workspace(buf)
-        if selected == server then
-          start(root)
-        end
-      end,
+      root_dir = queue_start,
       cmd = spawn,
     })
   end
   local group = vim.api.nvim_create_augroup("AzaleaCpp", { clear = true })
-  -- didClose must use the old URI. Renaming does not necessarily fire FileType.
-  vim.api.nvim_create_autocmd("BufFilePre", {
+  -- didClose must use the old URI. Recheck even when a failed :file (E95)
+  -- skips BufFilePost so the original document is reopened on its client.
+  vim.api.nvim_create_autocmd({ "BufFilePre", "BufFilePost" }, {
     group = group,
     callback = function(ev)
-      detach_stale(ev.buf)
+      if ev.event == "BufFilePre" then
+        for _, client in ipairs(vim.lsp.get_clients({ bufnr = ev.buf, _uninitialized = true })) do
+          if client.config.cmd == spawn then
+            vim.lsp.buf_detach_client(ev.buf, client.id)
+          end
+        end
+      end
+      queue_start(ev.buf)
     end,
   })
-  vim.api.nvim_create_autocmd("BufFilePost", { group = group, callback = vim.schedule_wrap(renamed) })
   -- A queued native start can race :AzaleaPlainRead after FileType.
   vim.api.nvim_create_autocmd("LspAttach", {
     group = group,

@@ -43,9 +43,12 @@ config.projects[root] = { toolchains = { git = wrapper } }
 -- to infer the capabilities of the project executable.
 local cwd_git = vim.env.HOME .. "/cwd git"
 local cwd_log = vim.env.HOME .. "/cwd-git-calls"
+local outside = vim.env.HOME .. "/unrelated cwd"
+fn.mkdir(outside, "p")
+vim.cmd.cd(outside)
 fn.writefile({ "#!/bin/sh", 'echo "$*" >> "$HOME/cwd-git-calls"', 'exec git "$@"' }, cwd_git)
 assert(fn.setfperm(cwd_git, "rwx------") == 1)
-config.projects[vim.uv.cwd()] = { toolchains = { git = cwd_git } }
+config.projects[outside] = { toolchains = { git = cwd_git } }
 lines[2], lines[36] = "first edit", "second edit"
 fn.writefile(lines, file)
 vim.cmd.edit(file)
@@ -162,4 +165,12 @@ vim.cmd.file(other .. "/renamed.txt")
 assert(vim.g.fugitive_git_executable[1] == cwd_git, "Fugitive kept the old project's Git after :file")
 vim.cmd.file(root .. "/renamed.txt")
 assert(vim.g.fugitive_git_executable[1] == wrapper)
+-- Populate b:git_dir before leaving the configured repository. The target
+-- has no override, and neither the previous buffer path nor the cwd applies.
+assert(fn.FugitiveGitDir() == root .. "/.git")
+config.projects[other] = nil
+assert(vim.system({ "git", "init", "-q", other }):wait(3000).code == 0)
+vim.cmd.file(other .. "/host.txt")
+assert(vim.g.fugitive_git_executable[1] == fn.exepath("git"), "Fugitive reused a stale git_dir")
+assert(fn.FugitiveGitDir() == other .. "/.git")
 print("PASS Git hunk navigation, preview, stage, reset, blame, status, history, diffs and large-file behavior")

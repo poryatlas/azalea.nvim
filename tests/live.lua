@@ -82,6 +82,16 @@ local function check(name, ext, server, args)
   vim.cmd.enew({ bang = true })
 end
 
+local function drain()
+  local drained = false
+  vim.schedule(function()
+    drained = true
+  end)
+  assert(vim.wait(1000, function()
+    return drained
+  end))
+end
+
 -- :file keeps the buffer and its filetype. The new path alone must select
 -- the right workspace, even when the destination directory does not exist.
 local function rename_project()
@@ -107,17 +117,52 @@ local function rename_project()
   local server = alternate and "ccls" or "clangd"
   local other = attached(server, second)
   assert(other ~= id and api.nvim_get_current_buf() == buf)
-  local count, drained = #requests, false
+  local count = #requests
   vim.cmd("doautocmd FileType")
-  vim.schedule(function()
-    drained = true
-  end)
-  assert(vim.wait(1000, function()
-    return drained
-  end))
+  drain()
   assert(attached(server, second) == other and #requests == count)
   vim.cmd.file(first .. "/returned.cpp")
   assert(attached("clangd", first) == id, "failed to reuse the original project client")
+
+  -- Keep a running client in the first project. A stale scheduled start can
+  -- reuse it and send the destination document even if it immediately detaches.
+  local rpc = assert(vim.lsp.get_client_by_id(id)).rpc
+  local notify, sent = rpc.notify, {}
+  rpc.notify = function(method, params, ...)
+    if method == "textDocument/didOpen" or method == "textDocument/didClose" then
+      sent[params.textDocument.uri] = method
+    end
+    return notify(method, params, ...)
+  end
+  local moved = second .. "/moved.cpp"
+  vim.cmd.edit(first .. "/queued.cpp")
+  vim.cmd.file(moved)
+  assert(attached(server, second) == other)
+  assert(not sent[vim.uri_from_fname(moved)], "old server saw the renamed document")
+
+  local projects = require("azalea.config").options.projects
+  local saved = projects[second]
+  projects[second] = { invalid_cpp_lsp = true }
+  local broken = second .. "/broken.cpp"
+  vim.cmd.edit(first .. "/queued-again.cpp")
+  vim.cmd.file(broken)
+  drain()
+  assert(#vim.lsp.get_clients({ bufnr = 0, _uninitialized = true }) == 0)
+  assert(not sent[vim.uri_from_fname(broken)], "old server saw a document with a broken binding")
+  projects[second] = saved
+  rpc.notify = notify
+
+  -- E95 emits BufFilePre without the corresponding BufFilePost.
+  local original = first .. "/original.cpp"
+  vim.cmd.edit(original)
+  assert(attached("clangd", first) == id)
+  local taken = second .. "/taken.cpp"
+  local conflict = api.nvim_create_buf(true, false)
+  api.nvim_buf_set_name(conflict, taken)
+  local ok, err = pcall(vim.cmd.file, taken)
+  assert(not ok and tostring(err):find("E95"), tostring(err))
+  drain()
+  assert(api.nvim_buf_get_name(0) == original and vim.lsp.buf_is_attached(0, id), "E95 lost the original client")
   print("Cross-project :file rebinding passed")
 end
 

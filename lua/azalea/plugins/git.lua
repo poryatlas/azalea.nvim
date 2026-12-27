@@ -55,14 +55,19 @@ end
 
 local function bind_fugitive()
   local function update()
-    local dir, err = tools.project()
-    if not dir and not err then
-      dir = vim.b.git_dir
+    local tool
+    if vim.bo.buftype == "" and api.nvim_buf_get_name(0) ~= "" then
+      -- On BufFilePost Fugitive can still cache the previous file's Git dir.
+      -- Resolve ordinary files by their new path, including unconfigured repos.
+      local project, err = tools.project()
+      tool = not err and tools.resolve("git", { root = project })
+    else
+      local dir = vim.b.git_dir
       if not dir or dir == "" then
         dir = require("azalea.core.root").resolve()
       end
+      tool = tools.git(dir)
     end
-    local tool = not err and tools.git(dir)
     -- A broken binding must never turn into Fugitive's bare git fallback.
     vim.g.fugitive_git_executable = { tool and tool.status == "ok" and tool.path or "/dev/null" }
   end
