@@ -11,9 +11,10 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    # Ubuntu 24.04 packages ccls and clangd against LLVM 18. Ubuntu 26.04 omits ccls.
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -439,7 +440,7 @@ jobs:
 
       - name: Check Lua formatting
         if: hashFiles('**/*.lua', 'stylua.toml') != ''
-        uses: JohnnyMorganz/stylua-action@v4
+        uses: JohnnyMorganz/stylua-action@76fd70c03e6340ceaf673366712db9b20560b402 # v5.0.0
         with:
           token: ${{ github.token }}
           version: v2.1.0
@@ -450,13 +451,8 @@ jobs:
         run: |
           set -eu
           sudo apt-get update
-          sudo apt-get install -y fzf ripgrep fd-find util-linux strace tmux build-essential cmake clangd clang-format shellcheck
-          # APT may know the package name even when no version can be installed.
-          if LC_ALL=C apt-cache policy ccls | grep -Eq '^[[:space:]]*Candidate:[[:space:]]+[0-9]'; then
-            sudo apt-get install -y ccls
-          else
-            echo '::warning::ccls is unavailable in the runner repositories'
-          fi
+          sudo apt-get install -y fzf ripgrep fd-find util-linux strace tmux build-essential cmake clangd clang-format ccls shellcheck
+          ccls --version
           scratch=$(mktemp -d "$RUNNER_TEMP/azalea-ci.XXXXXXXX")
           mkdir "$scratch/bin"
           ln -s "$(command -v fdfind)" "$scratch/bin/fd"
