@@ -385,6 +385,50 @@ local function actions()
   devon.close_all = close
   invoke("ss")
   eq(1, fn.filereadable(file))
+
+  -- Failed :source can leave a partial layout and leaked session options.
+  local saved = fn.readfile(file)
+  local so, siso = vim.o.scrolloff, vim.o.sidescrolloff
+  vim.o.scrolloff, vim.o.sidescrolloff = 4, 5
+  local function state()
+    return {
+      fn.winlayout(),
+      api.nvim_get_current_win(),
+      api.nvim_win_get_cursor(0),
+      vim.o.scrolloff,
+      vim.o.sidescrolloff,
+      vim.o.shortmess,
+      vim.v.this_session,
+      vim.g.SessionLoad,
+    }
+  end
+  local function blocked(token)
+    local before = state()
+    refusal(function()
+      invoke("sl")
+    end, token)
+    eq(before, state())
+    eq(saved, fn.readfile(file))
+  end
+  vim.cmd.vnew()
+  vim.cmd.wincmd("p")
+  api.nvim_buf_set_lines(0, 0, -1, false, { "-- draft" })
+  api.nvim_win_set_cursor(0, { 1, 4 })
+  blocked("session.lua")
+  assert(vim.bo.modified and fn.filereadable(fn.expand("%:p")) == 0)
+  eq("-- draft", fn.getline(1))
+  vim.cmd.write()
+  vim.cmd.wincmd("p")
+  local draft = api.nvim_get_current_buf()
+  api.nvim_buf_set_lines(draft, 0, -1, false, { "unnamed draft" })
+  vim.cmd.hide()
+  blocked("[No Name]")
+  assert(vim.bo[draft].modified)
+  eq({ "unnamed draft" }, api.nvim_buf_get_lines(draft, 0, -1, false))
+  api.nvim_buf_set_name(draft, vim.env.HOME .. "/" .. ("long-name-"):rep(10) .. ".txt")
+  blocked("Save buffer #" .. draft .. " first.")
+  api.nvim_buf_delete(draft, { force = true })
+  vim.o.scrolloff, vim.o.sidescrolloff = so, siso
   vim.cmd.enew()
   invoke("sl")
   assert(fn.expand("%:p"):match("/session.lua$"))
