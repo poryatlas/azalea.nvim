@@ -33,7 +33,9 @@ The [contributor guide](../../CONTRIBUTING.md#contributing-verification) lists t
 
 The editor suite tests both module loading and plugin setup failures before publication, application-specific profiles and Git bindings. The live suite renames a buffer into an uncreated directory in a second project, rechecks the filetype and returns to the original project. Only the matching language client should be attached at each step.
 
-The CodeDiff tests simulate explicit installation requests without downloading binaries. When changing its pin, recheck the four Git entry points in `lua/azalea/optional/codediff_git.lua` against the new upstream version. For Gitsigns, check that any flags enabled at the Git 2.17 compatibility floor still work on all supported versions.
+The CodeDiff tests simulate explicit installation requests without downloading binaries. When changing its pin, recheck the four Git entry points and the command parser in `lua/azalea/optional/codediff_git.lua`. Verify that revision completion, including `history --base`, uses the selected repository even when the current working directory belongs to a different project. For Gitsigns, check that any flags enabled at the Git 2.17 compatibility floor still work on all supported versions.
+
+When updating `render-markdown.nvim`, check the buffer state used by `lua/azalea/core/largefile.lua`. The pinned version treats a missing `enabled` field as disabled and writes a boolean on explicit toggles. The optional suite checks that a plain read restores a local override unless the user disables rendering again.
 
 ## Local evidence on 2026-12-27
 

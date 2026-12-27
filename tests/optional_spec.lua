@@ -136,7 +136,11 @@ vim.cmd.AzaleaPlainRead()
 rendered(false, false)
 vim.cmd.edit()
 rendered(true, false)
-vim.cmd("RenderMarkdown buf_toggle")
+-- A repeated global disable must supersede that local override, even though
+-- the global value did not change while the buffer was suspended.
+vim.cmd.AzaleaPlainRead()
+vim.cmd("RenderMarkdown disable")
+vim.cmd.edit()
 rendered(false, false)
 vim.cmd("RenderMarkdown enable")
 rendered(true)
@@ -273,6 +277,10 @@ if native.probe("codediff") then
   check_repo("-C ")
   vim.cmd("noautocmd file " .. vim.fn.fnameescape(other .. "/file"))
   check_repo("--repo=")
+  for _, flag in ipairs({ "--base", "-b" }) do
+    local line = "CodeDiff -C " .. quoted .. " history " .. flag .. " bound"
+    assert(vim.list_contains(vim.fn.getcompletion(line, "cmdline"), "bound-branch"), line)
+  end
   for _, line in ipairs({ "CodeDiff", "CodeDiff -- -C", "CodeDiff -- --repo=" .. quoted }) do
     warning = nil
     vim.cmd(line)
@@ -284,6 +292,30 @@ if native.probe("codediff") then
   vim.cmd(bad)
   assert(warning and warning:find(missing, 1, true))
   assert(vim.tbl_isempty(vim.fn.getcompletion(bad .. " HE", "cmdline")))
+  -- A normal repository without an override uses host Git, even when the
+  -- window's working directory belongs to a different, broken project.
+  local plain, cwd = vim.env.HOME .. "/plain repo", vim.fn.getcwd()
+  local function run_git(...)
+    local result =
+      vim.system({ "git", "-c", "user.name=Test", "-c", "user.email=fixture@example.invalid", ... }):wait(5000)
+    assert(result.code == 0, result.stderr)
+  end
+  run_git("init", "-q", plain)
+  run_git("-C", plain, "commit", "--allow-empty", "-qm", "test: seed a revision")
+  run_git("-C", plain, "branch", "plain-branch")
+  vim.cmd.lcd(other)
+  vim.cmd("noautocmd file " .. vim.fn.fnameescape(plain .. "/file"))
+  selected, warning = nil, nil
+  vim.cmd("CodeDiff")
+  assert(
+    vim.wait(2000, function()
+      return selected == plain
+    end),
+    warning or "CodeDiff ignored the buffer's Git repository"
+  )
+  assert(vim.list_contains(vim.fn.getcompletion("CodeDiff plain", "cmdline"), "plain-branch"))
+  vim.cmd.lcd(cwd)
+  vim.cmd("noautocmd enew!")
   options.projects[other], options.projects[dir] = nil, nil
   options.toolchains.git = missing
   package.loaded["codediff.core.diff"] = nil

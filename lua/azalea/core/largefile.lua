@@ -101,23 +101,21 @@ end
 -- Suspend only buffers it was rendering, leaving a user's buf_toggle off.
 local function sync_markdown(buf)
   local markdown = package.loaded["render-markdown"]
-  if not markdown then
+  local state = package.loaded["render-markdown.state"]
+  local config = state and state.get_config(buf)
+  if not markdown or not config then
     return
   end
   local flags = vim.b[buf]
   if flags.azalea_plain_read or flags.azalea_largefile then
-    if markdown.get(buf) then
-      -- A buffer can be explicitly enabled even with a disabled global default.
-      flags.azalea_markdown_global = markdown.get()
+    if config.enabled then
       api.nvim_buf_call(buf, markdown.buf_disable)
+      -- The pinned renderer treats nil as disabled. Its global and local
+      -- commands always write a boolean, even for a repeated disable.
+      config.enabled = nil
     end
-  elseif flags.azalea_markdown_global ~= nil then
-    -- A global toggle while suspended already updated all attached buffers.
-    local unchanged = flags.azalea_markdown_global == markdown.get()
-    flags.azalea_markdown_global = nil
-    if unchanged and not markdown.get(buf) then
-      api.nvim_buf_call(buf, markdown.buf_enable)
-    end
+  elseif config.enabled == nil then
+    api.nvim_buf_call(buf, markdown.buf_enable)
   end
 end
 

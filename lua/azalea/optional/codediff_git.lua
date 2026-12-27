@@ -30,6 +30,15 @@ function M.target(args)
     if reason then
       return nil, reason
     end
+    -- CodeDiff tries the current file before cwd. A Git checkout may have
+    -- no project override, or be nested inside a broader configured tree.
+    local file = vim.api.nvim_buf_get_name(0)
+    if file ~= "" and vim.bo.buftype == "" then
+      local repo = vim.fs.root(vim.uv.fs_realpath(file) or file, ".git")
+      if repo and (not project or vim.fs.relpath(project, repo)) then
+        project = repo
+      end
+    end
     dir = project or vim.fn.getcwd()
   end
   return dir, tools.git(dir).error
@@ -42,18 +51,23 @@ function M.complete(arg, line, pos)
   if arg ~= "" then
     table.remove(args)
   end
+  -- The plugin splits prior tokens on whitespace, but only uses their
+  -- shapes for completion. Preserve escaped paths as single tokens.
+  local prior = { parsed.cmd }
+  for _, token in ipairs(args) do
+    prior[#prior + 1] = token:gsub("%s", "_")
+  end
+  -- The selector requires a value for --base, while the completion engine
+  -- expects that option to remain pending in the prior tokens.
+  if args[#args] == "--base" or args[#args] == "-b" then
+    args[#args + 1] = arg
+  end
   local dir, err = M.target(args)
   if err then
     if not dir and (args[#args] == "-C" or args[#args] == "--repo") then
       return vim.fn.getcompletion(arg, "dir")
     end
     return {}
-  end
-  -- The plugin splits prior tokens on whitespace, but only uses their
-  -- shapes for completion. Preserve escaped paths as single tokens.
-  local prior = { parsed.cmd }
-  for _, token in ipairs(args) do
-    prior[#prior + 1] = token:gsub("%s", "_")
   end
   local commands = require("codediff.commands")
   local saved = completion_dir
