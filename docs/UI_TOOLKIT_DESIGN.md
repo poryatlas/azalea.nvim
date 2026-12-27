@@ -1,6 +1,6 @@
 # `devon.nvim` — Azalea 的原生 UI 需求与接入契约
 
-Azalea v0.1 尚未发布。[锁文件](../lazy-lock.json)已锁定 [Devon 正式版 `v0.2.1`](https://github.com/poryatlas/devon.nvim/releases/tag/v0.2.1) 的解引用提交 `4cf867648d1e94c5e165c9962f5eead3babe3e5f`。该版本包含[终端输入模式修复](https://github.com/poryatlas/devon.nvim/pull/9)。参见[依赖核验与验收记录](V0.1_RELEASE.zh-CN.md#devon)。
+Azalea [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) 的[锁文件](https://github.com/poryatlas/azalea.nvim/blob/v0.1.0/lazy-lock.json)已锁定 [Devon 正式版 `v0.2.1`](https://github.com/poryatlas/devon.nvim/releases/tag/v0.2.1) 的解引用提交 `4cf867648d1e94c5e165c9962f5eead3babe3e5f`。该版本包含[终端输入模式修复](https://github.com/poryatlas/devon.nvim/pull/9)。参见[依赖核验与验收记录](V0.1_RELEASE.zh-CN.md#devon)。
 
 第 3 节的场景 B–D 包含远期需求，第 5 节描述当前宿主使用的接口。宿主接入和验收见 [Base UI 契约](../specs/001-v01-foundation/contracts/base-ui-api.md)。
 

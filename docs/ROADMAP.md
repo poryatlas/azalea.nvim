@@ -4,7 +4,7 @@
 
 # Azalea.nvim Roadmap
 
-The `v0.1` implementation and its test suites are in the repository. Azalea.nvim `v0.1` remains unreleased. Later milestones describe planned work.
+Azalea.nvim [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) was released on 2026-12-27 for Linux x86-64. See the [release record](V0.1_RELEASE.md#release-record) for the tested commit. Later milestones describe planned work.
 
 <a name="roadmap-overview"></a>
 
@@ -39,7 +39,7 @@ Follow the [validation guide](../specs/001-v01-foundation/quickstart.md) to prep
 
 - Exercise staged copy and symlink installs, restore both existing and initially absent paths, and reject incompatible executables, failed fetches, mismatched SHAs, and unloadable plugins before publication. Verify zero network I/O at ordinary startup and first-launch `nvim .`. [Installer contract](PRD.md#installer-contract)
 - Verify Devon tree selection and expansion after refresh and resize, CJK table highlights and stable row selection, live logs while a prompt is open, and a single Escape cancellation callback. Run the same console fixture with only Devon and with the Azalea host bridge. [Base UI](PRD.md#base-ui)
-- On all three Neovim versions, use the host PTY to verify continuous input, submission, Escape cancellation and restoration of terminal focus and mode. Complete repository review and pass hosted CI before releasing Azalea. [Release checklist and evidence](V0.1_RELEASE.md)
+- On all three Neovim versions, use the host PTY to verify continuous input, submission, Escape cancellation and restoration of terminal focus and mode. Complete repository review and pass hosted CI before release. [Release record and test results](V0.1_RELEASE.md)
 - Report PTY copy-only OSC 52 evidence separately from headless CI results. Exercise representative large buffers and the plain-read path. [Operational requirements](PRD.md#operations)
 
 <a name="v02"></a>

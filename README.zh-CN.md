@@ -10,7 +10,7 @@
   <a href="docs/PRD.zh-CN.md">产品需求</a> · <a href="docs/ROADMAP.zh-CN.md">路线图</a> · <a href="CONTRIBUTING.zh-CN.md">贡献指南</a> · <a href="LICENSE">MIT 许可证</a>
 </p>
 
-`poryatlas/azalea.nvim` 得名于城都地区的桧皮镇（Azalea Town），图标为呆呆兽之井。当前检出版本包含面向 Linux x86-64 的 **`v0.1` 实现，尚未发布**。详见[发布说明与待办](docs/V0.1_RELEASE.zh-CN.md)。
+`poryatlas/azalea.nvim` 得名于城都地区的桧皮镇（Azalea Town），图标为呆呆兽之井。Azalea.nvim [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) 已面向 Linux x86-64 发布。详见[发布说明与验收结果](docs/V0.1_RELEASE.zh-CN.md)。
 
 <a name="readme-design"></a>
 
@@ -23,9 +23,11 @@
 
 ## 安装与恢复
 
-将仓库放在目标配置和插件目录之外，在仓库根目录运行以下命令。请准备 Neovim `>= 0.12.0`、Git `>= 2.17`、`flock`、GNU coreutils、`find`、`awk`、`rg`、`fd` 和 `fzf >= 0.36.0`。示例使用独立的应用名 `azalea`，避免替换默认的 `nvim` 配置。安装时默认从 GitHub 获取插件，离线安装可指定[本地镜像](CONTRIBUTING.zh-CN.md#contributing-verification)。
+请准备 Neovim `>= 0.12.0`、Git `>= 2.17`、`flock`、GNU coreutils、`find`、`awk`、`rg`、`fd` 和 `fzf >= 0.36.0`。在 Neovim 配置和插件目录之外运行以下命令，使用独立的应用名 `azalea`，保留默认的 `nvim` 配置。安装时默认从 GitHub 获取插件，离线安装可指定[本地镜像](CONTRIBUTING.zh-CN.md#contributing-verification)。
 
 ```sh
+git clone --branch v0.1.0 --single-branch https://github.com/poryatlas/azalea.nvim.git
+cd azalea.nvim
 export NVIM_APPNAME=azalea
 sh install.sh --check && sh install.sh --install && nvim .
 ```

@@ -10,7 +10,7 @@
 
 `poryatlas/azalea.nvim` 得名于城都地区的桧皮镇（Azalea Town），使用[呆呆兽之井图标](../assets/icon.png)。项目采用 [MIT 许可证](../LICENSE)，版权为 Copyright 2026 Pory Atlas。
 
-仓库已包含 Azalea `v0.1` 的实现，尚未正式发布。当前提供可恢复的安装脚本、原生编辑器、9 个锁定的 Core 仓库、Base UI 和 `:checkhealth azalea`。[路线图](ROADMAP.zh-CN.md)列出了后续计划，包括 `v0.2` 的语言与 Git 工作流，以及 `v0.3` 的外部工具安装。
+Azalea [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) 提供可恢复的安装脚本、原生编辑器、9 个锁定的 Core 仓库、Base UI 和 `:checkhealth azalea`。[路线图](ROADMAP.zh-CN.md)列出了后续计划，包括 `v0.2` 的语言与 Git 工作流，以及 `v0.3` 的外部工具安装。
 
 1. **原生优先的 Neovim 配置。** 基于 Neovim 0.12+ 和独立的 `folke/lazy.nvim` 从零构建，不继承第三方发行套件。多语言编辑以 C/C++ 为先，提供纯键盘 SSH 操作、显式格式化和工具链绑定、流畅的大文件阅读，以及位于 `lua/azalea/ui/` 的精简 Base UI 宿主桥接层。
 2. **Neovim 前端工具管理。** 使用 POSIX `install.sh` 和解耦的按需启用目录，支持独立插件、原生终端 TUI 和单体仓库客户端。领域逻辑与凭据由外部工具负责。通过 `:checkhealth azalea` 提供有超时限制的被动探测。
