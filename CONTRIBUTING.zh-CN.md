@@ -110,25 +110,37 @@ fix(ssh): restore clipboard forwarding
 
 ## 验证与双语文档
 
-复验 `v0.1.0` 时，请核对[标签对应的提交与锁文件摘要](docs/V0.1_RELEASE.zh-CN.md#release-record)。遵循 [CI 工作流](.github/workflows/ci.yml)。在仓库根目录用 StyLua 2.1.0 执行 `stylua --check .`，保持两个空格缩进。对 `install.sh`、`tests/*.sh` 和 POSIX 钩子逐个执行 `sh -n`。仅运行单元测试无需插件镜像，需可用的 Neovim 和 Linux 网络命名空间。
+复验 `v0.1.0` 时，请核对[标签对应的提交与锁文件摘要](docs/V0.1_RELEASE.zh-CN.md#release-record)。复验 `v0.2.0` 时，请先核对[发布标签与锁文件摘要](docs/V0.2_RELEASE.zh-CN.md#release-record)，再遵循 [CI 工作流](.github/workflows/ci.yml)。在仓库根目录用 StyLua 2.1.0 执行 `stylua --check .`，保持两个空格缩进。对 `install.sh`、`tests/*.sh` 和 POSIX 钩子逐个执行 `sh -n`。仅运行单元测试无需插件镜像，需可用的 Neovim 和 Linux 网络命名空间。
 
 ```sh
 unshare -rn true && sh tests/run.sh --unit
 ```
 
-完整验证前，请按[验收指南](specs/001-v01-foundation/quickstart.md)将 `NVIM_0120`、`NVIM_0126`、`NVIM_0130` 分别设为 Neovim `0.12.0`（最低）、`0.12.6`（参考）和 `0.13.0`（兼容性验证）的绝对路径，导出 `AZALEA_PLUGIN_CACHE`，指向仓库外含 9 个 `<name>.git` 裸镜像的绝对路径。安装脚本也读取此变量。若需联网准备镜像，可指定一个尚不存在且父目录已存在的缓存目录，单独执行 `"$NVIM_0120" --headless -u NONE -i NONE --noplugin -l tests/prepare.lua`。测试使用独立的 `NVIM_APPNAME` 和临时 XDG 根目录，在断网环境中验证 `VimEnter` 后的行为。
+完整验证前，请按[验收指南](specs/002-v02-editor/quickstart.md)将 `NVIM_0120`、`NVIM_0126`、`NVIM_0130` 分别设为 Neovim `0.12.0`（最低）、`0.12.6`（参考）和 `0.13.0`（兼容性验证）的绝对路径，导出 `AZALEA_PLUGIN_CACHE`，指向仓库外含 28 个 `<name>.git` 裸镜像的绝对路径。安装脚本也读取此变量。若需联网准备镜像，可指定一个尚不存在且父目录已存在的缓存目录，单独执行 `"$NVIM_0120" --headless -u NONE -i NONE --noplugin -l tests/prepare.lua`。测试使用独立的 `NVIM_APPNAME` 和临时 XDG 根目录，在断网环境中验证 `VimEnter` 后的行为。
+
+另外将 `AZALEA_PARSER_CACHE` 导出为仓库外尚不存在的绝对目录，先联网运行 `"$NVIM_0120" --headless -u NONE -i NONE --noplugin -l scripts/parsers.lua --prepare`。解析器需要 tar 和 C 编译器。真实项目测试需要 CMake、C/C++ 编译器、clangd 和 clang-format。请安装 ccls 和 ShellCheck 以覆盖额外场景。
+
+升级回归使用 Neovim `0.12.6`。请确保本地 Git 历史包含 [`v0.1.0` 的发布提交](docs/V0.1_RELEASE.zh-CN.md#release-record)，以便离线导出旧版安装器。
 
 ```sh
 (
   set -eu
   python3 tests/mirrors.py
+  NVIM_BIN="$NVIM_0126" sh tests/upgrade.sh
   for bin in "$NVIM_0120" "$NVIM_0126" "$NVIM_0130"; do
     NVIM_BIN="$bin" sh tests/run.sh
+    NVIM_BIN="$bin" sh tests/treesitter.sh
     NVIM_BIN="$bin" python3 tests/pty_osc52_spec.py
     NVIM_BIN="$bin" sh tests/smoke.sh startup oil health
+    NVIM_BIN="$bin" sh tests/timing.sh
+    NVIM_BIN="$bin" unshare -rn -- sh tests/live.sh
   done
 )
 ```
+
+改动 UI 时，分别检查空白交互启动和 `nvim .`。确认首次按键能收起提示并正常执行原有操作。在没有图标字体的窄终端中检查 `<Space>?`、`Backspace`、`Esc` 和状态行。
+
+分别在分屏中有未保存文件和存在隐藏草稿时按 `<Space>sl`。确认窗口和选项保持不变，保存后重试。在 `K` 打开的悬浮窗获得焦点前后，分别按 `Esc` 验证关闭行为。切换文件时检查 `[Large]` 标记，在 Oil 中改名后检查相对路径。
 
 联网或需要后端认证的测试须显式启用。在拉取请求里记录命令、版本以及通过、失败或不可用的结果。说明检查或版本不可用的原因。
 
@@ -136,7 +148,7 @@ unshare -rn true && sh tests/run.sh --unit
 | --- | --- |
 | 离线无头 | 冒烟与契约检查，包含暂存安装与恢复、锁定插件加载、导航和 Base UI。所有版本均须在 5,000 ms 总时限内等到完整的健康报告。 |
 | PTY / OSC 52 | 通过直连和 tmux 检查复制字节、缓存粘贴、零读取查询、窗口缩放，以及终端提示框输入、回调和焦点恢复。另行记录真实 SSH 传输。 |
-| 实际 LSP / 外部前端 | `v0.1` 尚不支持。后续分别记录真实服务端和外部工具的测试结果。 |
+| 实际 LSP / 外部前端 | 记录真实 CMake 项目、clangd、ccls 和 clang-format 的结果。外部前端留给 `v0.3`。 |
 
 在同一变更中同步更新 `README`、`docs/PRD`、`docs/ROADMAP`、`CONTRIBUTING` 及其 `.zh-CN.md` 对应文档。保持章节顺序、稳定锚点、数字、插件名称和里程碑一致。检查全部相对链接和片段。使用 UTF-8，保留末尾换行，避免多余空白。使用通用示例和占位路径。
 

@@ -32,6 +32,7 @@ local function toggle()
     vim.cmd("botright 12new")
     vim.cmd.terminal()
     terminal = api.nvim_get_current_buf()
+    vim.b[terminal].azalea_terminal = true
     vim.bo[terminal].bufhidden = "hide"
     vim.bo[terminal].buflisted = false
   end

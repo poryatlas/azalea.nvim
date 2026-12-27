@@ -450,7 +450,13 @@ jobs:
         run: |
           set -eu
           sudo apt-get update
-          sudo apt-get install -y fzf ripgrep fd-find util-linux strace tmux
+          sudo apt-get install -y fzf ripgrep fd-find util-linux strace tmux build-essential cmake clangd clang-format shellcheck
+          # APT may know the package name even when no version can be installed.
+          if LC_ALL=C apt-cache policy ccls | grep -Eq '^[[:space:]]*Candidate:[[:space:]]+[0-9]'; then
+            sudo apt-get install -y ccls
+          else
+            echo '::warning::ccls is unavailable in the runner repositories'
+          fi
           scratch=$(mktemp -d "$RUNNER_TEMP/azalea-ci.XXXXXXXX")
           mkdir "$scratch/bin"
           ln -s "$(command -v fdfind)" "$scratch/bin/fd"
@@ -485,14 +491,16 @@ jobs:
           echo "NVIM_0126=$scratch/nvim-0.12.6/bin/nvim" >>"$GITHUB_ENV"
           echo "NVIM_0130=$scratch/nvim-0.13.0/bin/nvim" >>"$GITHUB_ENV"
           echo "AZALEA_PLUGIN_CACHE=$scratch/mirrors" >>"$GITHUB_ENV"
+          echo "AZALEA_PARSER_CACHE=$scratch/grammars" >>"$GITHUB_ENV"
 
-      - name: Fetch and verify the nine locked mirrors before isolation
+      - name: Fetch and verify 28 locked mirrors and two grammar sources before isolation
         shell: sh
         run: |
           set -eu
           NVIM_LOG_FILE=/dev/null "$NVIM_0120" --headless -u NONE -i NONE --noplugin -l tests/prepare.lua
           python3 tests/mirrors.py
-          chmod -R a-w "$AZALEA_PLUGIN_CACHE"
+          NVIM_LOG_FILE=/dev/null "$NVIM_0120" --headless -u NONE -i NONE --noplugin -l scripts/parsers.lua --prepare
+          chmod -R a-w "$AZALEA_PLUGIN_CACHE" "$AZALEA_PARSER_CACHE"
 
       - name: Run offline suites, PTY and traced startup checks on all three Neovim versions
         shell: sh
@@ -503,7 +511,8 @@ jobs:
           offline() {
             sudo -n /usr/bin/unshare --net --setgid="$(id -g)" --setuid="$(id -u)" -- \
               /usr/bin/env -i HOME="$HOME" PATH="$PATH" LANG=C.UTF-8 \
-              AZALEA_PLUGIN_CACHE="$AZALEA_PLUGIN_CACHE" NVIM_BIN="$nvim_bin" "$@"
+              AZALEA_PLUGIN_CACHE="$AZALEA_PLUGIN_CACHE" AZALEA_PARSER_CACHE="$AZALEA_PARSER_CACHE" \
+              NVIM_BIN="$nvim_bin" "$@"
           }
           scratch=$(mktemp -d "$RUNNER_TEMP/azalea-tests.XXXXXXXX")
           trap 'rm -rf "$scratch"' EXIT
@@ -523,6 +532,13 @@ jobs:
             offline env NVIM_LOG_FILE=/dev/null "$nvim_bin" --headless -u NONE -i NONE --noplugin -l "$scratch/syntax.lua" "$scratch/lua-files.bin"
 
             offline sh tests/run.sh --isolated
+            if [ "$nvim_bin" = "$NVIM_0126" ]; then
+              offline sh tests/upgrade.sh --isolated
+            fi
+            offline sh tests/treesitter.sh --isolated
             offline python3 tests/pty_osc52_spec.py --isolated
             offline sh tests/smoke.sh --isolated startup oil health
+            offline sh tests/timing.sh --isolated
+            echo "Live C/C++ servers and formatters ($nvim_bin)"
+            offline sh tests/live.sh
           done

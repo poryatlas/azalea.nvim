@@ -82,7 +82,7 @@ for _, token in ipairs({
   "ui2",
   "TMPDIR",
   "inode",
-  "not_provisioned_in_v0.1",
+  "unprovisioned",
   "lazy-ready",
   "loaded",
   a .. "/fzf",
@@ -93,18 +93,34 @@ end
 assert(not ok:find("ERROR"), ok)
 local pins = 0
 for _, cmd in ipairs(commands) do
-  if cmd[2] == "-C" then
+  if cmd[2] == "--no-pager" then
+    -- A Gitsigns job for the original buffer may finish during the report.
+    assert(cmd[3] == "--no-optional-locks" and vim.list_contains(cmd, "rev-parse"), vim.inspect(cmd))
+  elseif cmd[2] == "-C" then
     assert(cmd[4] == "rev-parse" and cmd[5] == "HEAD")
     pins = pins + 1
   else
     assert(cmd[2] == "--version" or vim.fs.basename(cmd[1]) == "df", vim.inspect(cmd))
   end
 end
-assert(pins == 9, "expected nine read-only Git probes")
+assert(pins == 16, "expected sixteen read-only Git probes")
 for _, plugin in ipairs(require("azalea.plugin_manifest")) do
   contains(ok, plugin.name)
 end
 contains(report(), a .. "/fzf")
+contains(ok, "C/C++ Tree-sitter")
+contains(ok, "save formatting disabled")
+contains(ok, "clang_format")
+contains(ok, "clangd")
+config.options.projects[a].cpp_lsp = { server = "ccls", cmd = a .. "/fzf" }
+config.options.projects[a].toolchains.clang_format = a .. "/missing-format"
+local broken = report()
+contains(broken, "ccls (project")
+contains(broken, "unexpected executable")
+contains(broken, "missing-format")
+assert(not broken:find("clangd (", 1, true))
+config.options.projects[a].cpp_lsp = nil
+config.options.projects[a].toolchains.clang_format = nil
 api.nvim_set_current_win(win_b)
 local outdated = report()
 contains(outdated, b .. "/fzf")
@@ -117,7 +133,7 @@ local unverified = report()
 contains(unverified, tools.git)
 contains(unverified, "ERROR")
 local _, count = unverified:gsub("unverified", "")
-assert(count >= 9 and not unverified:find("lazy-ready", 1, true), unverified)
+assert(count >= 16 and not unverified:find("lazy-ready", 1, true), unverified)
 tools.git = nil
 local resolver = require("azalea.core.toolchains")
 local resolve = resolver.resolve
@@ -127,7 +143,7 @@ resolver.resolve = function(name, opts)
       name = name,
       status = "missing",
       source = "none",
-      managed_tier = "not_provisioned_in_v0.1",
+      managed_tier = "unprovisioned",
       error = "No Git in PATH",
     }
   end
@@ -137,7 +153,7 @@ local missing = report()
 resolver.resolve = resolve
 contains(missing, "No Git in PATH")
 local _, absent = missing:gsub("unverified", "")
-assert(absent >= 9 and not missing:find("lazy-ready", 1, true), missing)
+assert(absent >= 16 and not missing:find("lazy-ready", 1, true), missing)
 
 -- Mutate only the test installation. Health must inspect even inactive entries.
 api.nvim_set_current_win(win_a)

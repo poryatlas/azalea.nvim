@@ -12,18 +12,26 @@ end
 local function unit()
   local manifest = require("azalea.plugin_manifest")
   local pins = vim.json.decode(table.concat(fn.readfile(vim.env.AZALEA_ROOT .. "/lazy-lock.json"), "\n"))
-  eq(9, #manifest)
-  eq(9, vim.tbl_count(pins))
+  eq(28, #manifest)
+  eq(28, vim.tbl_count(pins))
+  local counts, repos, flags = { core = 0, tier2 = 0 }, {}, {}
   for _, p in ipairs(manifest) do
     assert(p.name:match("^[%w._-]+$") and p.name ~= "." and p.name ~= "..")
     assert(p.repo:match("^[%w._-]+/[%w._-]+$"))
     local lock = assert(pins[p.name])
-    eq("v0.1", p.release)
-    eq("core", p.tier)
+    counts[p.tier] = counts[p.tier] + 1
+    assert(not repos[p.repo] and not p.name:match("^plenary") and not p.name:match("^nui%."))
+    repos[p.repo] = true
+    if p.tier == "tier2" then
+      eq(false, require("azalea.config").options.features[p.feature])
+      assert(not flags[p.feature])
+      flags[p.feature] = true
+    end
     eq(lock.branch, p.branch)
     assert(lock.commit:match("^[0-9a-f]+$") and #lock.commit == 40)
     pins[p.name] = nil
   end
+  eq({ core = 16, tier2 = 12 }, counts)
   local config = require("azalea.config")
   local path = fn.stdpath("config") .. "/lua/azalea/local.lua"
   local unrelated = vim.env.HOME .. "/other"
@@ -108,7 +116,7 @@ local function unit()
   eq("broken", tools.resolve("missing").status)
   eq("host_path", tools.resolve("sh").source)
   eq("missing", tools.resolve("azalea-tool-missing").status)
-  eq("not_provisioned_in_v0.1", tools.resolve("git").managed_tier)
+  eq("unprovisioned", tools.resolve("git").managed_tier)
   fn.mkdir(b .. "/child")
   assert(uv.fs_symlink(b .. "/child", a .. "/link"))
   assert(uv.fs_symlink("/bin/true", b .. "/rg"))
@@ -377,6 +385,50 @@ local function actions()
   devon.close_all = close
   invoke("ss")
   eq(1, fn.filereadable(file))
+
+  -- Failed :source can leave a partial layout and leaked session options.
+  local saved = fn.readfile(file)
+  local so, siso = vim.o.scrolloff, vim.o.sidescrolloff
+  vim.o.scrolloff, vim.o.sidescrolloff = 4, 5
+  local function state()
+    return {
+      fn.winlayout(),
+      api.nvim_get_current_win(),
+      api.nvim_win_get_cursor(0),
+      vim.o.scrolloff,
+      vim.o.sidescrolloff,
+      vim.o.shortmess,
+      vim.v.this_session,
+      vim.g.SessionLoad,
+    }
+  end
+  local function blocked(token)
+    local before = state()
+    refusal(function()
+      invoke("sl")
+    end, token)
+    eq(before, state())
+    eq(saved, fn.readfile(file))
+  end
+  vim.cmd.vnew()
+  vim.cmd.wincmd("p")
+  api.nvim_buf_set_lines(0, 0, -1, false, { "-- draft" })
+  api.nvim_win_set_cursor(0, { 1, 4 })
+  blocked("session.lua")
+  assert(vim.bo.modified and fn.filereadable(fn.expand("%:p")) == 0)
+  eq("-- draft", fn.getline(1))
+  vim.cmd.write()
+  vim.cmd.wincmd("p")
+  local draft = api.nvim_get_current_buf()
+  api.nvim_buf_set_lines(draft, 0, -1, false, { "unnamed draft" })
+  vim.cmd.hide()
+  blocked("[No Name]")
+  assert(vim.bo[draft].modified)
+  eq({ "unnamed draft" }, api.nvim_buf_get_lines(draft, 0, -1, false))
+  api.nvim_buf_set_name(draft, vim.env.HOME .. "/" .. ("long-name-"):rep(10) .. ".txt")
+  blocked("Save buffer #" .. draft .. " first.")
+  api.nvim_buf_delete(draft, { force = true })
+  vim.o.scrolloff, vim.o.sidescrolloff = so, siso
   vim.cmd.enew()
   invoke("sl")
   assert(fn.expand("%:p"):match("/session.lua$"))
@@ -500,28 +552,61 @@ local function navigation()
   api.nvim_feedkeys(vim.g.mapleader .. "jtarget\r", "mx", false)
   eq({ 5, 0 }, api.nvim_win_get_cursor(0))
   assert(fn.maparg("<leader>?", "n", false, true).desc)
-  local shown = false
-  -- Headless feedkeys would end the blocking read before the scheduled
-  -- popup paints. Queue Escape only once the real WhichKey list is visible.
-  local getchar = fn.getcharstr
-  fn.getcharstr = function(...)
-    if select("#", ...) == 0 then
-      shown = vim.wait(2000, function()
-        for _, win in ipairs(api.nvim_list_wins()) do
-          local buf = api.nvim_win_get_buf(win)
-          if vim.bo[buf].filetype == "wk" and api.nvim_buf_line_count(buf) > 1 then
-            return true
-          end
-        end
-      end)
-      api.nvim_feedkeys("\027", "n", false)
+  assert(not package.loaded["which-key"])
+  eq(2, fn.exists(":WhichKey"))
+  local function popup()
+    local lines = {}
+    for _, win in ipairs(api.nvim_list_wins()) do
+      local buf = api.nvim_win_get_buf(win)
+      if vim.bo[buf].filetype == "wk" then
+        vim.list_extend(lines, api.nvim_buf_get_lines(buf, 0, -1, false))
+      end
     end
-    return getchar(...)
+    return table.concat(lines, "\n")
   end
-  api.nvim_feedkeys(vim.g.mapleader .. "?", "mx", false)
-  fn.getcharstr = getchar
-  assert(shown, "WhichKey did not display the mapping list")
+
+  -- Wait for each scheduled redraw before queuing the next key.
+  local function browse(steps)
+    local getchar, screens = fn.getcharstr, {}
+    fn.getcharstr = function(...)
+      if select("#", ...) == 0 then
+        local step = steps[#screens + 1]
+        if step then
+          vim.wait(2000, function()
+            return popup():find(step[1], 1, true) ~= nil
+          end)
+        end
+        screens[#screens + 1] = popup()
+        api.nvim_feedkeys(vim.keycode(step and step[2] or "<Esc>"), "n", false)
+      end
+      return getchar(...)
+    end
+    api.nvim_feedkeys(vim.g.mapleader .. "?", "mx", false)
+    fn.getcharstr = getchar
+    eq(#steps, #screens)
+    for i, step in ipairs(steps) do
+      assert(screens[i]:find(step[1], 1, true), screens[i])
+      assert(not screens[i]:find("[\128-\255]"), screens[i])
+    end
+    assert(vim.wait(2000, function()
+      return popup() == ""
+    end))
+    return screens[1]
+  end
+
+  local menu = browse({
+    { "+Find", "f" },
+    { "Find files", "<BS>" },
+    { "+Buffers", "<BS>" },
+    { "Space > +Project", "<Esc>" },
+  })
+  assert(menu:find("Esc close", 1, true) and menu:find("Backspace back", 1, true), menu)
+  assert(not menu:find("Git hunks", 1, true), menu)
+  vim.keymap.set("n", "<leader>hp", function() end, { buffer = true, desc = "Preview hunk" })
+  browse({ { "+Git hunks", "h" }, { "Preview hunk", "<Esc>" } })
+  vim.keymap.del("n", "<leader>hp", { buffer = true })
   eq({}, require("which-key.config").options.triggers)
+  eq("", fn.maparg("?", "n"))
   for _, key in ipairs({ "s", "S", "/", "f", "F", "t", "T", ";", "," }) do
     eq("", fn.maparg(key, "n"))
   end
@@ -559,7 +644,7 @@ local function check_profile(case)
   local config = require("azalea.config")
   local opts = config.options
   eq(_G.start_path, vim.env.PATH)
-  if case == "unprovisioned" then
+  if case == "unprovisioned" or case == "missing_opt_in" then
     eq(false, vim.g.azalea_provisioned)
     assert(not package.loaded.lazy and not package.loaded.catppuccin)
     eq(1, #_G.notices)
@@ -580,6 +665,8 @@ local function check_profile(case)
     local scheme = case == "latte" and "catppuccin-latte" or "catppuccin-mocha"
     eq(rgb and scheme or "default", vim.g.colors_name)
     local function check_links()
+      local selection = api.nvim_get_hl(0, { name = "BlinkCmpMenuSelection", link = true })
+      eq(vim.o.termguicolors, selection.link == "MiniStatuslineModeNormal")
       for name, target in pairs(require("azalea.ui").theme.highlights) do
         eq(target, vim.api.nvim_get_hl(0, { name = name, link = true }).link)
       end
@@ -624,12 +711,10 @@ local function check_profile(case)
     return
   elseif case == "future" then
     assert(opts.autoformat and opts.tools.octo and opts.features.mini_ai)
-    assert(not MiniAi and not MiniPairs and not MiniTabline and not MiniNotify)
+    assert(MiniAi and MiniPairs and MiniTabline and MiniNotify)
     assert(not plugins["octo.nvim"] and not plugins["mason.nvim"] and not plugins["leetcode.nvim"])
-    eq("", fn.maparg("<leader>cf", "n"))
-    for _, hook in ipairs(vim.api.nvim_get_autocmds({ event = "BufWritePre" })) do
-      assert(not (hook.group_name or ""):match("^Azalea"), vim.inspect(hook))
-    end
+    assert(fn.maparg("<leader>cf", "n", false, true).callback)
+    eq(1, #api.nvim_get_autocmds({ event = "BufWritePre", group = "AzaleaFormat" }))
     return
   else
     eq({}, config.diagnostics)
@@ -639,6 +724,10 @@ local function check_profile(case)
   end
   eq("ascii", MiniIcons.config.style)
   eq(false, opts.autoformat)
+  assert(not MiniAi and not MiniPairs and not MiniTabline and not MiniNotify)
+  for _, hook in ipairs(api.nvim_get_autocmds({ event = "BufWritePre" })) do
+    assert(hook.group_name ~= "AzaleaFormat")
+  end
   eq(17, vim.tbl_count(opts.features))
   eq(3, vim.tbl_count(opts.tools))
   for _, switches in ipairs({ opts.features, opts.tools }) do
@@ -676,10 +765,11 @@ local function profiles()
   )
   run(
     "future",
-    [[return {autoformat=true,features={mini_ai=true,mini_pairs=true,mini_tabline=true,mini_notify=true,mason=true},tools={octo=true,leetcode=true,lazygit=true}}]],
+    [[return {autoformat=true,features={mini_ai=true,mini_pairs=true,mini_tabline=true,mini_notify=true},tools={octo=true,leetcode=true,lazygit=true}}]],
     true
   )
   run("unprovisioned", nil, true)
+  run("missing_opt_in", "return {features={mason=true}}", true)
 end
 
 if vim.env.AZALEA_SCENARIO then

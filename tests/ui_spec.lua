@@ -53,6 +53,68 @@ assert(ui.setup({ register_ui_input = false, register_ui_select = false }))
 devon.setup = setup
 assert(ui.register_ui_input and ui.register_ui_select)
 theme("ascii")
+assert(not vim.o.showmode and not vim.b.azalea_welcome)
+assert(vim.diagnostic.config().float.border == "rounded")
+local blink = require("blink.cmp.config").completion
+assert(blink.menu.border == "rounded" and blink.documentation.window.border == "rounded")
+
+local function statusline()
+  local width = vim.o.columns
+  vim.cmd.new(vim.env.HOME .. "/example.txt")
+  assert(vim.wo.signcolumn == "yes" and vim.go.signcolumn == "auto")
+  vim.wo[0][0].signcolumn = "no"
+  api.nvim_exec_autocmds("BufWinEnter", { group = "AzaleaEditor", buffer = 0 })
+  assert(vim.wo.signcolumn == "no")
+  vim.o.columns = 114
+  vim.b.gitsigns_head = "topic/100%f"
+  local function render(status)
+    return api.nvim_eval_statusline(status(), { maxwidth = vim.o.columns }).str
+  end
+  local wide = render(MiniStatusline.active)
+  assert(wide:find("topic/100%f", 1, true) and wide:find("Col"), wide)
+  vim.o.columns = 50
+  local compact = render(MiniStatusline.active)
+  assert(compact:find("example.txt", 1, true) and not compact:find("topic"), compact)
+  -- Oil renames an open buffer using an absolute path, even below :lcd.
+  vim.cmd.lcd(vim.env.HOME)
+  local relative = "会议 记录/周报 %f$HOME.txt"
+  api.nvim_buf_set_name(0, vim.env.HOME .. "/" .. relative)
+  vim.o.columns = 66
+  local renamed = render(MiniStatusline.active)
+  assert(renamed:find(" " .. relative, 1, true), renamed)
+  assert(not renamed:find("[Large]", 1, true))
+  vim.b.azalea_largefile = true
+  local win = api.nvim_get_current_win()
+  vim.cmd("wincmd p")
+  local inactive = api.nvim_eval_statusline(vim.go.statusline, { winid = win, maxwidth = 66 }).str
+  assert(inactive:find(" " .. relative .. " [Large]", 1, true), inactive)
+  assert(not render(MiniStatusline.active):find("[Large]", 1, true))
+  api.nvim_set_current_win(win)
+  vim.o.columns = 50
+  vim.bo.modified = true
+  local large = render(MiniStatusline.active)
+  assert(large:find("周报 %f$HOME.txt[+] [Large]", 1, true) and not large:find("会议"), large)
+  vim.bo.modified = false
+  vim.bo.readonly = true
+  local readonly = render(MiniStatusline.active)
+  assert(readonly:find("[RO] [Large]", 1, true), readonly)
+  vim.bo.readonly = false
+  vim.b.azalea_largefile = nil
+  vim.cmd("noautocmd file fugitive:///project/.git//0/src/example.txt")
+  for _, status in ipairs({ MiniStatusline.active, MiniStatusline.inactive }) do
+    local text = render(status)
+    assert(text:find("Index  example.txt", 1, true) and not text:find("fugitive"), text)
+  end
+  vim.cmd("silent noautocmd 0file")
+  vim.cmd("noautocmd setlocal filetype=aerial")
+  assert(render(MiniStatusline.active):find("Outline"))
+  vim.cmd([[noautocmd file oil:///project/100\%f/]])
+  vim.cmd("noautocmd setlocal filetype=oil")
+  assert(render(MiniStatusline.inactive):find("Files  100%f", 1, true))
+  vim.o.columns = width
+  vim.cmd.bwipeout({ bang = true })
+end
+statusline()
 assert(vim.ui.input == MiniInput.ui_input and ui.select_adapter == vim.ui.select)
 local lines = health()
 for i, line in ipairs(lines) do
@@ -80,6 +142,60 @@ for _, which in ipairs({ "input", "select" }) do
   })
 end
 
+local function hover()
+  local origin = api.nvim_get_current_win()
+  vim.cmd.vsplit()
+  local sibling = api.nvim_get_current_win()
+  api.nvim_set_current_win(origin)
+  local listeners = vim.on_key()
+  local opts = { focus_id = "textDocument/hover" }
+  local function open(format)
+    local _, win = vim.lsp.util.open_floating_preview({ "Symbol documentation" }, format, opts)
+    return win
+  end
+  local function escape()
+    api.nvim_feedkeys("\27", "mxt", false)
+    local done = false
+    vim.schedule(function()
+      done = true
+    end)
+    assert(vim.wait(1000, function()
+      return done
+    end))
+  end
+  local win = open("markdown")
+  api.nvim_set_current_win(sibling)
+  escape()
+  assert(api.nvim_win_is_valid(win), "Esc in a second view of the source closed the hover")
+  api.nvim_set_current_win(origin)
+  local mapped = false
+  vim.keymap.set("n", "<Esc>", function()
+    mapped = true
+  end, { buffer = true })
+  escape()
+  vim.keymap.del("n", "<Esc>", { buffer = true })
+  assert(mapped and not api.nvim_win_is_valid(win), "Esc must dismiss the hover and preserve the user's mapping")
+  assert(vim.on_key() == listeners)
+
+  win = open("plaintext")
+  assert(open("plaintext") == win and api.nvim_get_current_win() == win, "Repeated hover should focus it")
+  escape()
+  assert(not api.nvim_win_is_valid(win) and api.nvim_get_current_win() == origin)
+  assert(vim.on_key() == listeners)
+  api.nvim_win_close(open("markdown"), true)
+  assert(vim.on_key() == listeners)
+  local _, other = vim.lsp.util.open_floating_preview(
+    { "Signature" },
+    "plaintext",
+    { focus_id = "textDocument/signatureHelp" }
+  )
+  escape()
+  assert(api.nvim_win_is_valid(other) and vim.on_key() == listeners)
+  api.nvim_win_close(other, true)
+  api.nvim_win_close(sibling, true)
+end
+hover()
+
 local function progress()
   local sink, notices = vim.notify, {}
   vim.notify = function(message, level)
@@ -88,6 +204,20 @@ local function progress()
   ui.notify("once", vim.log.levels.WARN)
   vim.notify = sink
   assert(vim.deep_equal(notices, { { "once", vim.log.levels.WARN } }) and ui.status() == "")
+  local function progress_event(id, kind)
+    api.nvim_exec_autocmds("LspProgress", {
+      pattern = kind,
+      group = "AzaleaProgress",
+      data = { client_id = id, params = { token = 1, value = { kind = kind, title = "Indexing", percentage = 30 } } },
+    })
+  end
+  progress_event(1, "begin")
+  progress_event(2, "begin")
+  assert(ui.status_segment():find("Indexing 30%%", 1, true) and #devon.status_items() == 2)
+  progress_event(1, "end")
+  assert(#devon.status_items() == 1)
+  progress_event(2, "end")
+  assert(ui.status() == "")
   ui.notify("Building", nil, { key = "azalea:build" })
   ui.notify(
     "50% done",

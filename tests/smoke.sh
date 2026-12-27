@@ -6,7 +6,7 @@ if [ "${1:-}" != --isolated ]; then
 fi
 shift
 root=$(CDPATH='' cd -P -- "$(dirname -- "$0")/.." && pwd)
-: "${AZALEA_PLUGIN_CACHE:?Set the absolute path to nine preverified bare mirrors}"
+: "${AZALEA_PLUGIN_CACHE:?Set the absolute path to 28 preverified bare mirrors}"
 export NVIM_BIN="${NVIM_BIN:-nvim}" GIT_BIN="${GIT_BIN:-git}"
 unset NVIM VIM VIMRUNTIME VIMINIT EXINIT AZALEA_BACKUP_ROOT NVIM_LOG_FILE LUA_PATH LUA_CPATH LUA_INIT
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/azalea-smoke.XXXXXXXX")

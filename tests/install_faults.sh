@@ -99,8 +99,41 @@ for sha in "$fault_before" "$fault_pin"; do
   grep -F "$sha" "$case_dir/out" >/dev/null || fail "missing SHA in mismatch diagnostic"
 done
 
+# A profile can select a subset, never a replacement commit. A marker write
+# error must also exit instead of leaving the headless editor running.
+for drift in selection marker; do
+  fault_case
+  export drift fault_nvim="$NVIM_BIN" AZALEA_FAULT_MARK="$case_dir/drift"
+  cat >"$case_dir/nvim" <<'SH'
+#!/bin/sh
+set -eu
+if [ "$drift" = marker ] && [ "${AZALEA_PASS:-}" = exact ]; then
+    mkdir "$AZALEA_MARKER"
+    touch "$AZALEA_FAULT_MARK"
+    exec timeout -k 2 30 "$fault_nvim" "$@"
+fi
+"$fault_nvim" "$@"
+if [ "$drift" = selection ]; then
+    for arg do
+        case "$arg" in
+            */tools.lua)
+                sed -i "1s/[0-9a-f]\{40\}/$fault_pin/" "$TMPDIR/pins"
+                touch "$AZALEA_FAULT_MARK" ;;
+        esac
+    done
+fi
+SH
+  chmod +x "$case_dir/nvim"
+  fault_expect 3 --install --nvim "$case_dir/nvim"
+  test -f "$AZALEA_FAULT_MARK" || fail "missed $drift failure"
+  case "$drift" in
+    selection) grep -F 'differs from shipped pins' "$case_dir/out" >/dev/null || fail 'accepted changed selection' ;;
+    marker) grep -F 'Cannot write verification marker' "$case_dir/out" >/dev/null || fail 'unhandled marker failure' ;;
+  esac
+done
+
 # A successful VimEnter is not permission to publish a changed stage.
-for drift in lock head plugin; do
+for drift in lock head plugin pins; do
   fault_case
   export drift fault_nvim="$NVIM_BIN" AZALEA_FAULT_MARK="$case_dir/drift"
   cat >"$case_dir/nvim" <<'SH'
@@ -109,6 +142,7 @@ for drift in lock head plugin; do
 if [ "${AZALEA_PASS:-}" = exact ] && [ -f "$AZALEA_MARKER" ]; then
     case "$drift" in
         lock) echo >>"$XDG_CONFIG_HOME/$NVIM_APPNAME/lazy-lock.json" ;;
+        pins) sed -i '$d' "$AZALEA_PINS" ;;
         head) printf '%040d\n' 1 >"$XDG_DATA_HOME/$NVIM_APPNAME/lazy/flash.nvim/.git/HEAD" ;;
         plugin) echo 'error("same HEAD")' >"$XDG_DATA_HOME/$NVIM_APPNAME/lazy/flash.nvim/lua/flash/init.lua" ;;
     esac
@@ -123,7 +157,7 @@ unset drift
 
 # Mutate each replacement before its own record and again while saving
 # the final plugin's refs, after both earlier records have been written.
-for drift in config plugin late-config late-plugin; do
+for drift in config plugin late-config late-plugin late-pins; do
   fault_case
   fault_cp=$(command -v cp)
   export fault_cp AZALEA_FAULT_MARK="$case_dir/drift"
@@ -132,10 +166,11 @@ for drift in config plugin late-config late-plugin; do
 #!/bin/sh
 for arg do
     case "$drift:$arg" in
-        config:*/archive/config|plugin:*/archive/config|late-*:*/refs/10)
+        config:*/archive/config|plugin:*/archive/config|late-*:*/refs/17)
             case "${drift#late-}" in
-                config) echo >>"${AZALEA_MARKER%/*}/config/stage/lazy-lock.json" ;;
-                plugin) echo >>"${AZALEA_MARKER%/*}/data/stage/lazy/flash.nvim/lua/flash/init.lua" ;;
+                config) echo >>"${AZALEA_MARKER%/*}/config/$NVIM_APPNAME/lazy-lock.json" ;;
+                plugin) echo >>"${AZALEA_MARKER%/*}/data/$NVIM_APPNAME/lazy/flash.nvim/lua/flash/init.lua" ;;
+                pins) sed -i '$d' "$AZALEA_PINS" ;;
             esac
             touch "$AZALEA_FAULT_MARK" ;;
     esac

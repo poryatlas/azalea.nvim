@@ -120,7 +120,7 @@ parse_paths() {
     }
     NF!=2 || $1!=++m || seen[$2]++ || $2!~/^\/.+/ {exit 1}
     { print $2 }
-    END { if(headers!=2 || n!=10) exit 1 }
+    END { if(headers!=2 || (n!=10 && (n<17 || n>29))) exit 1 }
   ' "$backup/manifest.tsv" "$backup/parents.tsv") || conflict "Invalid backup records"
   decode "$(printf '%s\n' "$paths" | head -1)"
   config=$decoded
@@ -145,7 +145,7 @@ editor() {
   NVIM_LOG_FILE=/dev/null XDG_CONFIG_HOME="$work/config" XDG_DATA_HOME="$work/data" \
     XDG_CONFIG_DIRS="$work/config-dirs" XDG_DATA_DIRS="$work/data-dirs" \
     XDG_STATE_HOME="$work/state" XDG_CACHE_HOME="$work/cache" XDG_RUNTIME_DIR="$runtime_dir" \
-    NVIM_APPNAME=stage "$nvim" "$@" 9<"$work/run"
+    "$nvim" "$@" 9<"$work/run"
 }
 phase_a() {
   mkdir "$work/run"
@@ -164,25 +164,31 @@ phase_a() {
 local src = arg[1]
 local manifest = dofile(src .. "/lua/azalea/plugin_manifest.lua")
 local lock = vim.json.decode(table.concat(vim.fn.readfile(src .. "/lazy-lock.json"), "\n"))
-local seen, count = {}, 0
+local seen, repos, features = {}, {}, {}
+local core, optional = 0, 0
 for _, p in ipairs(manifest) do
   local name = p.name
   assert(name:match("^[%w._-]+$") and name ~= "." and name ~= ".." and not seen[name], "Invalid plugin " .. name)
   seen[name] = true
-  if p.tier == "core" and p.release == "v0.1" then
-    assert(p.repo:match("^[%w._-]+/[%w._-]+$") and not p.repo:find("%.%."))
-    local pin = assert(lock[name], "Missing lock for " .. name)
-    assert((p.branch == "main" or p.branch == "master") and pin.branch == p.branch, name)
-    assert(pin.commit:match("^[a-f0-9]+$") and #pin.commit == 40, name)
-    io.write(name, "\t", p.repo, "\t", pin.commit, "\n")
-    count = count + 1
+  assert(p.repo:match("^[%w._-]+/[%w._-]+$") and not p.repo:find("%.%.") and not repos[p.repo], name)
+  repos[p.repo] = true
+  if p.tier == "core" then
+    core = core + 1
+  else
+    assert(p.tier == "tier2" and p.feature:match("^[a-z_]+$") and not features[p.feature], name)
+    features[p.feature], optional = true, optional + 1
   end
+  local pin = assert(lock[name], "Missing lock for " .. name)
+  assert((p.branch == "main" or p.branch == "master") and pin.branch == p.branch, name)
+  assert(pin.commit:match("^[a-f0-9]+$") and #pin.commit == 40, name)
+  io.write(name, "\t", p.repo, "\t", pin.commit, "\n")
 end
-assert(count == 9, "Expected nine foundation components")
+assert(core == 16 and optional == 12, "Expected 16 Core and 12 Tier-2 components")
 LUA
-  editor --headless -u NONE -i NONE --noplugin -l "$work/read.lua" "$source" >"$work/pins" ||
+  editor --headless -u NONE -i NONE --noplugin -l "$work/read.lua" "$source" >"$work/all-pins" ||
     die 3 "Invalid manifest or lazy-lock.json in $source"
-  [ "$(wc -l <"$work/pins")" -eq 9 ] || die 3 "Incomplete manifest"
+  [ "$(wc -l <"$work/all-pins")" -eq 28 ] || die 3 "Incomplete manifest"
+  sha256sum -- "$work/all-pins" >>"$work/metadata" || die 3 "Cannot record manifest"
   sha256sum --status -c "$work/metadata" || die 3 "Source changed while reading pins"
 }
 
@@ -211,7 +217,7 @@ acquire() {
         lock_paths "$decoded"
       done <"$backup/manifest.tsv"
     else
-      while read -r name rest; do lock_paths "$plugins/$name"; done <"$work/pins"
+      while read -r name rest; do lock_paths "$plugins/$name"; done <"$work/all-pins"
     fi
   } >"$work/targets"
   awk -F '\t' '{if(a[$1]!="x")a[$1]=$2; if($2=="s")s[$1]=1}
@@ -237,7 +243,7 @@ acquire() {
   # Give the locked process the same definitions, without a public lock-bypass option.
   awk '/^# Entry point$/ {exit} {print}' "$self" >"$work/install.sh"
   printf '%s\n' 'locked' >>"$work/install.sh"
-  export config plugins state cache source locks work backups backup mode id git nvim mirrors temp symlink paths
+  export app config plugins state cache source locks work backups backup mode id git nvim mirrors temp symlink paths
   rc=0
   "$@" || rc=$?
   [ "$rc" != 5 ] || die 5 "Destination busy: $config or $plugins. Retry later."
@@ -339,7 +345,19 @@ profile_check() {
   fi
   cat >"$work/tools.lua" <<'LUA'
 vim.opt.rtp:prepend(arg[1])
-require("azalea.config").load({ config_root = arg[2] })
+local config = require("azalea.config")
+config.load({ config_root = arg[2] })
+-- The installer has locked all candidate destinations before reading the
+-- profile. Only selected rows are fetched, inventoried and published.
+local pins = vim.fn.readfile(arg[3])
+local selected = {}
+for i, p in ipairs(require("azalea.plugin_manifest")) do
+  assert(pins[i]:match("^[^\t]+") == p.name)
+  if require("azalea.lazy").selected(p) then
+    selected[#selected + 1] = pins[i]
+  end
+end
+assert(vim.fn.writefile(selected, arg[4]) == 0)
 local tools = require("azalea.core.toolchains")
 local failures = {}
 for _, name in ipairs({ "fzf", "rg", "fd" }) do
@@ -356,11 +374,29 @@ for _, name in ipairs({ "fzf", "rg", "fd" }) do
     end
   end
 end
+for _, tool in ipairs({ tools.cpp(), tools.resolve("clang_format") }) do
+  if tool.status == "ok" then
+    io.write(tool.name, " (", tool.source, ") ", tool.path, "\n")
+  else
+    io.write("Optional C/C++ support: ", tool.error, "\n")
+  end
+end
 assert(#failures == 0, table.concat(failures, "\n"))
 LUA
-  editor --headless -u NONE -i NONE --noplugin -l "$work/tools.lua" "$source" "$work/profile" ||
+  editor --headless -u NONE -i NONE --noplugin -l "$work/tools.lua" "$source" "$work/profile" "$work/all-pins" "$work/pins" ||
     die 2 "Check host toolchains for fzf, rg and fd"
+  # The profile may select rows, but cannot change their repositories or SHAs.
+  pin_digest=$(digest <"$work/pins") || die 3 "Cannot record plugin selection"
+  sha256sum --status -c "$work/metadata" &&
+    awk -F '\t' 'NR==FNR {pin[$1]=$0; next} seen[$1]++ || pin[$1]!=$0 {exit 1}' \
+      "$work/all-pins" "$work/pins" || die 3 "Plugin selection differs from shipped pins"
+  pin_count=$(wc -l <"$work/pins")
+  [ "$pin_count" -ge 16 ] && [ "$pin_count" -le 28 ] || die 3 "Invalid plugin selection"
+  check_selection 3
   echo "Project overrides apply per project inside Neovim."
+}
+check_selection() {
+  [ "$pin_digest" = "$(digest <"$work/pins")" ] || die "$1" "Staged plugin selection changed"
 }
 snapshot() {
   sha256sum --status -c "$work/metadata" || die 3 "Manifest or lock changed"
@@ -384,6 +420,7 @@ snapshot() {
 }
 stable() {
   code=$1
+  check_selection "$code"
   rm -rf -- "$work/recheck"
   runtime_copy "$work/recheck" || die "$code" "Cannot read $source"
   inventory "$work/recheck" >"$work/source.now" || die "$code" "Cannot inspect source"
@@ -400,7 +437,7 @@ stable() {
   fi
 }
 fetch_pins() {
-  stage=$work/data/stage/lazy
+  stage=$work/data/$app/lazy
   mkdir -p "$stage"
   while read -r name repo sha; do
     url=https://github.com/$repo.git
@@ -419,6 +456,7 @@ fetch_pins() {
   done <"$work/pins"
 }
 verify_plugins() {
+  check_selection 3
   while read -r name repo sha; do
     got=$("$git" -C "$stage/$name" rev-parse HEAD) || die 3 "Cannot read $name HEAD"
     [ "$got" = "$sha" ] || die 3 "$name expected $sha, got $got"
@@ -438,9 +476,21 @@ verify_stage() {
   if [ "$1" = clean ]; then verify_plugins checkout; else verify_plugins exact; fi
   inventory "$target" >"$work/runtime.before" || die 3 "Cannot inspect staged runtime"
   cat >"$work/verify.lua" <<'LUA'
+-- Capture lazy.nvim's scheduled setup errors, including when an optional
+-- notification renderer takes over during startup. Profile warnings are OK.
+local failure
+local notify = vim.notify
+local function capture(message, level, opts)
+  if level == vim.log.levels.ERROR then
+    failure = failure or tostring(message)
+  end
+  return notify(message, level, opts)
+end
+vim.notify = capture
 vim.api.nvim_create_autocmd("VimEnter", {
   once = true,
   callback = function()
+    vim.notify = capture
     vim.schedule(function()
       local ok, err = xpcall(function()
         assert(vim.v.vim_did_enter == 1 and vim.g.azalea_provisioned == true, "Unprovisioned startup")
@@ -451,20 +501,29 @@ vim.api.nvim_create_autocmd("VimEnter", {
           end
           assert(require("azalea.ui").initialized, "Devon failed to initialize")
         end
-        assert(vim.v.errmsg == "", vim.v.errmsg)
-        assert(vim.fn.writefile({ "ok" }, vim.env.AZALEA_MARKER) == 0)
+        require("azalea.lazy").verify(vim.env.AZALEA_PINS, vim.env.AZALEA_PASS)
       end, debug.traceback)
-      if not ok then
-        io.stderr:write(tostring(err), "\n")
-        vim.cmd("cquit 1")
-      end
-      vim.cmd("qa!")
+      -- Requiring a module can enqueue an error even when require succeeds.
+      vim.schedule(function()
+        if not ok or failure or vim.v.errmsg ~= "" then
+          io.stderr:write(tostring(err or failure or vim.v.errmsg), "\n")
+          vim.cmd("cquit 1")
+          return
+        end
+        local written, result = pcall(vim.fn.writefile, { "ok" }, vim.env.AZALEA_MARKER)
+        if not written or result ~= 0 then
+          io.stderr:write("Cannot write verification marker: ", tostring(result), "\n")
+          vim.cmd("cquit 1")
+          return
+        end
+        vim.cmd("qa!")
+      end)
     end)
   end,
 })
 LUA
-  export AZALEA_VERIFY="$work/verify.lua" AZALEA_PASS="$1" AZALEA_MARKER="$work/$1.ok"
-  editor --headless -i NONE -c 'lua dofile(vim.env.AZALEA_VERIFY)' >"$work/boot" 2>&1 &&
+  export AZALEA_PINS="$work/pins" AZALEA_VERIFY="$work/verify.lua" AZALEA_PASS="$1" AZALEA_MARKER="$work/$1.ok"
+  editor --headless -i NONE --cmd 'lua dofile(vim.env.AZALEA_VERIFY)' >"$work/boot" 2>&1 &&
     [ -f "$AZALEA_MARKER" ] && { [ "$1" = exact ] || [ ! -s "$work/boot" ]; } ||
     {
       cat "$work/boot" >&2
@@ -472,13 +531,13 @@ LUA
     }
   verify_plugins "$1"
   matches "$target" config "$work/runtime.before" || die 3 "Staged runtime changed during $1 verification"
-  echo "Verified nine pinned checkouts ($1 profile)."
+  echo "Verified $(wc -l <"$work/pins") pinned checkouts ($1 profile)."
 }
 provision() {
   snapshot
   fetch_pins
-  target=$work/config/stage
-  mkdir -p "$work/config"
+  target=$work/config/$app
+  mkdir -p "${target%/*}"
   cp -a -- "$work/runtime" "$target"
   rm -f -- "$target/$profile"
   verify_stage clean
@@ -791,6 +850,8 @@ load_row() {
 # archived. Check the complete set before both readiness and publication.
 check_replacements() {
   stable 4
+  # The manifest has one header and one configuration row before the plugins.
+  [ "$(wc -l <"$backup/manifest.tsv")" -eq "$((pin_count + 2))" ] || conflict "Incomplete backup manifest"
   matches "$target" config "$work/runtime.before" || conflict "Staged config changed: $target"
   while read -r name repo sha; do
     matches "$stage/$name" plugin "$work/checkout.$name" || conflict "Staged plugin changed: $name"
@@ -994,7 +1055,7 @@ validate_backup() {
   work="$work" awk -F '\t' -v h="$header" '
     FNR==1 {if($0!=h) exit 1; next}
     FILENAME==ARGV[1] {
-      order[$3]=$1; role[$3]=$2; name=$3; sub(/^.*\//,"",name)
+      expected++; order[$3]=$1; role[$3]=$2; name=$3; sub(/^.*\//,"",name)
       if($4=="symlink" || $4=="absent") {
         if(($4=="symlink")!=($5!="") || $6!="" || $7!="-") exit 1
       } else if(($4!="dir" && $4!="file") || $5!="" || $6!=($2=="config"?"config":"lazy/" name) ||
@@ -1009,7 +1070,7 @@ validate_backup() {
       if($4==".") {roots++; if($5!=($3=="symlink"?"symlink":"dir")) exit 1}
       print $4 FS $5 FS $6 > (ENVIRON["work"] "/pub." order[$2])
     }
-    END{if(roots!=10) exit 1}' "$backup/manifest.tsv" "$backup/published.tsv" ||
+    END{if(roots!=expected) exit 1}' "$backup/manifest.tsv" "$backup/published.tsv" ||
     conflict "Invalid inventory"
   rows >"$work/rows"
   while IFS="$tab" read -r order role encoded prior raw archive expected; do

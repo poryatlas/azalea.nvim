@@ -10,7 +10,7 @@
 
 `poryatlas/azalea.nvim` 得名于城都地区的桧皮镇（Azalea Town），使用[呆呆兽之井图标](../assets/icon.png)。项目采用 [MIT 许可证](../LICENSE)，版权为 Copyright 2026 Pory Atlas。
 
-Azalea [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) 提供可恢复的安装脚本、原生编辑器、9 个锁定的 Core 仓库、Base UI 和 `:checkhealth azalea`。[路线图](ROADMAP.zh-CN.md)列出了后续计划，包括 `v0.2` 的语言与 Git 工作流，以及 `v0.3` 的外部工具安装。
+Azalea [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) 提供可恢复的安装脚本、原生编辑器、9 个锁定的 Core 仓库、Base UI 和 `:checkhealth azalea`。Azalea [`v0.2.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.2.0) 引入 C/C++、Git 和全部 Tier-2 可选功能，Core 仓库增至 16 个。[路线图](ROADMAP.zh-CN.md)将外部工具安装安排在 `v0.3`。
 
 1. **原生优先的 Neovim 配置。** 基于 Neovim 0.12+ 和独立的 `folke/lazy.nvim` 从零构建，不继承第三方发行套件。多语言编辑以 C/C++ 为先，提供纯键盘 SSH 操作、显式格式化和工具链绑定、流畅的大文件阅读，以及位于 `lua/azalea/ui/` 的精简 Base UI 宿主桥接层。
 2. **Neovim 前端工具管理。** 使用 POSIX `install.sh` 和解耦的按需启用目录，支持独立插件、原生终端 TUI 和单体仓库客户端。领域逻辑与凭据由外部工具负责。通过 `:checkhealth azalea` 提供有超时限制的被动探测。
@@ -21,7 +21,7 @@ Azalea [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) 
 
 ### REQ-CORE-01
 
-API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。另在 **0.13.0** 上验证兼容性。待精选插件共同支持新版本后再更新参考版本。官方 Linux x86-64 预编译 Neovim 要求 `GLIBC_2.34`。安装前优先探测所选 Neovim 可执行文件的兼容性；若在旧版 glibc Linux 服务器（例如 glibc 2.32）上探测失败，再提供并记录从源码构建受支持 Neovim 版本的路径。`lazy.nvim` 默认的部分克隆路径要求 Git >= 2.19，因此 `install.sh` 在旧版 Git 主机上使用兼容的 Git 检出路径。
+API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。将已验证的 **0.13.0** 作为可选升级版本。待精选插件共同支持新版本后再更新参考版本。官方 Linux x86-64 预编译 Neovim 要求 `GLIBC_2.34`。安装前优先探测所选 Neovim 可执行文件的兼容性；若在旧版 glibc Linux 服务器（例如 glibc 2.32）上探测失败，再提供并记录从源码构建受支持 Neovim 版本的路径。`lazy.nvim` 默认的部分克隆路径要求 Git >= 2.19，因此 `install.sh` 在旧版 Git 主机上使用兼容的 Git 检出路径。
 
 | 原生能力 | 默认行为或显式操作 |
 | --- | --- |
@@ -29,7 +29,7 @@ API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。另在 *
 | LSP 与列表 | 原生 `vim.lsp.config`、`vim.lsp.enable`、`vim.diagnostic`、quickfix 和位置列表。 |
 | 撤销 | `<leader>uu` 按需执行 `:packadd nvim.undotree`。只允许在关闭 `readonly` 的普通可修改缓冲区使用，因为即使设为 `readonly`，Undotree 中移动光标仍会改变撤销状态。 |
 | 差异 | 原生 diff 使用 `inline:char,linematch:40`。记录 `:packadd nvim.difftool` 的用法，并建议在独立标签页使用。 |
-| 会话与终端 | 用 `<leader>ss` 通过 `:mksession` 保存项目会话，用 `<leader>sl` 加载。用 `<leader>tt` 切换同一个 `:terminal` 分割窗口。 |
+| 会话与终端 | 用 `<leader>ss` 通过 `:mksession` 保存项目会话，用 `<leader>sl` 加载。执行会话脚本前检查未保存的修改，包括隐藏和未命名的缓冲区。发现修改时指出相应缓冲区，保留布局、光标和选项。用 `<leader>tt` 切换同一个 `:terminal` 分割窗口。 |
 | 终端界面 | SSH 默认使用纯键盘和仅复制的 OSC 52。提供大文件阅读模式。实验性 `vim._core.ui2` 保持关闭。 |
 
 <a name="installer-contract"></a>
@@ -48,9 +48,11 @@ API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。另在 *
 | `sh install.sh --restore <id>` | 验证备份记录，将记录中的托管 XDG 配置与插件数据目标恢复为原先状态，同时保留实时 XDG 状态与缓存目录。 |
 | `sh install.sh --tools <id>` | 计划在 `v0.3` 提供。显式安装指定目录工具。在插件管理器的数据目录之外管理后端二进制和固定提交的外部检出目录。 |
 
-使用符号链接安装时，先运行 `sh install.sh --check --symlink` 检查检出目录中的配置。离线安装时，通过 `--plugin-cache <dir>` 指定[验证指南](../specs/001-v01-foundation/quickstart.md)中所述的 9 个裸仓库镜像所在目录。
+使用符号链接安装时，先运行 `sh install.sh --check --symlink` 检查检出目录中的配置。离线安装时，通过 `--plugin-cache <dir>` 指定 16 个 Core 及已选 Tier-2 仓库的裸镜像目录。[完整验收](../specs/002-v02-editor/quickstart.md)使用 28 个镜像。
 
 解析生效的 XDG 路径，例如默认配置目录 `~/.config/nvim`。暂存与验证使用隔离的 XDG 根目录。带时间戳的备份存放在仓库检出目录之外（默认 `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`）。记录受影响路径原本是缺失、目录、普通文件还是符号链接（包括悬空链接），使恢复操作可以还原原来的布局，包括移除安装新增的路径。验证所有恢复目标，保留无关的 XDG 条目。暂存或验证失败时保留当前安装。部署失败时必须保留带时间戳的备份以供恢复。
+
+暂存验证使用隔离的 XDG 目录，并保留目标 `NVIM_APPNAME`，因此按应用名选择的可选插件与实际启动时一致。安装器会核对所选仓库和提交，若插件初始化报错或验证期间清单发生变化，则在写入目标目录前终止。
 
 ### REQ-INSTALL-02
 
@@ -73,7 +75,11 @@ API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。另在 *
 | 全局 `vim.ui.input` 与 `vim.ui.select` | 使用 Core 的 `mini.input` 提供全局浮动 `vim.ui.input` 输入（等待用户提交期间保持编辑器事件和后台子进程日志持续输出）。以 `{ no_hide = true }` 注册 Core 的 `fzf-lua`，使 Escape 恰好回调一次 `(nil, nil)`。两个适配器均不新增仓库。 |
 | 通知与进度 | Devon 将一次性消息委托给配置的通知渲染器，并按键跟踪并发进度。单行 `mini.statusline` 段显示最近更新的条目及其他活动条目的数量。此段显示 LSP 和工具操作进度，并转义字面 `%`。`mini.statusline.section_lsp()` 只显示已附加的客户端数量。可选的 `mini.notify` 使用紧凑无边框样式，并设 `lsp_progress.enable = false`，以避免同名客户端的进度令牌冲突。 |
 
-全局 `vim.o.winborder` 保持默认未设置值 `""`。锁定的 `folke/lazy.nvim` `v11.17.5` 的 `lazy_backdrop` 会继承全局选项，非空边框会使遮罩缩框。默认空值也保留可选 Tier-3 `leetcode.nvim` 所用 `NuiLayout` 容器的布局。Devon 为每个浮窗显式指定边框，Azalea 为可见浮窗配置 `"rounded"`。Devon 对结构容器以及屏幕过小时无法容纳边框的浮窗使用 `"none"`。[工具包设计](UI_TOOLKIT_DESIGN.md)
+窄屏下精简状态行，保留易于辨认的 Oil、Aerial、Git 索引和共享终端标识。常规文件预留一列符号，避免诊断或 Git 标记出现时正文横移。使用 Catppuccin 时提高补全选中项的对比度。
+
+大文件模式显示 `[Large]`，与只读标志分开。窗口工作目录内的文件使用相对路径，Oil 改名后也遵守此规则，窄分屏中只显示文件名。可在源窗口或悬浮窗内按 `Esc` 关闭 LSP 悬浮文档，保留用户已有的按键映射。
+
+全局 `vim.o.winborder` 保持默认未设置值 `""`。锁定的 `folke/lazy.nvim` `v11.17.5` 的 `lazy_backdrop` 会继承全局选项，非空边框会使遮罩缩框。默认空值也保留可选 Tier-3 `leetcode.nvim` 所用 `NuiLayout` 容器的布局。Devon 为每个浮窗显式指定边框，Azalea 分别为 Devon 可见浮窗、`mini.input`、Blink、诊断浮窗和 Git 变更块预览设置 `"rounded"`。Devon 对结构容器以及屏幕过小时无法容纳边框的浮窗使用 `"none"`。[工具包设计](UI_TOOLKIT_DESIGN.md)
 
 ### REQ-UI-02
 
@@ -109,7 +115,7 @@ Core 仓库默认全部启用，具体加载条件由各自职责与本地覆盖
 | 1 | `folke/lazy.nvim` | 独立插件管理器，设置 `install.missing = false` 和 `checker.enabled = false`。 |
 | 2 | `nvim-mini/mini.nvim` | 5 个 Core 模块。`mini.surround` 使用 `gs`。`mini.statusline` 添加单行 LSP 和操作进度段。`mini.icons` 默认 `style = "ascii"`，可选 `"glyph"`。`mini.bufremove` 使用 `<leader>bd`。`mini.input` 提供浮动 `vim.ui.input`。 |
 | 3 | `poryatlas/devon.nvim` | `v0.2.1` 提供原生窗口、布局、键盘帮助、树、表格、流式日志、实时筛选、确认框、显式复制和共享进度。详见 [Base UI 约定](#base-ui)与[工具包设计](UI_TOOLKIT_DESIGN.md)。 |
-| 4 | `folke/which-key.nvim` | 使用 `<leader>?` 手动查看按键提示，设置 `triggers = {}`。 |
+| 4 | `folke/which-key.nvim` | 保留 `triggers = {}`。按 `<leader>?` 查看项目快捷键分组，用 `:WhichKey` 查看完整键位表。隐藏空分组。 |
 | 5 | `catppuccin/nvim` | 默认 RGB 深色配色为 `catppuccin-mocha`。在 `VimEnter` 或 `OptionSet termguicolors` 确认真彩色后应用，原生 `default` 为回退。`colorscheme` 未设置或指定任意 `catppuccin*` 变体（`catppuccin`、`catppuccin-mocha`、`catppuccin-macchiato`、`catppuccin-frappe`、`catppuccin-latte`）时保持启用，仅当 `local.lua` 选择非 Catppuccin 配色时自动设置 `enabled = false`。 |
 | 6 | `folke/flash.nvim` | 只在普通模式使用 `<leader>j` 显示跳转标签。设置 `modes.char.enabled = false` 和 `modes.search.enabled = false`。调用时加载。 |
 | 7 | `ibhagwan/fzf-lua` | 搜索文件、文本、缓冲区、符号，并以 `{ no_hide = true }` 提供 `vim.ui.select`。显式绑定 `fzf`、`rg` 和 `fd`，在 Git 仓库内以仓库根目录为检索 cwd。 |
@@ -151,6 +157,8 @@ Core 仓库默认全部启用，具体加载条件由各自职责与本地覆盖
 | 11 | `esmuellert/codediff.nvim` | `v4.x` 显式增强 diff，移除 `nui.nvim` 依赖后使用原生界面。设置 `VSCODE_DIFF_NO_AUTO_INSTALL=1` 与 `CODEDIFF_WATCHER_NO_AUTO_INSTALL=1`，并预检 `libgomp.so.1`。 |
 | 12 | `mason-org/mason.nvim` | 设置 `PATH = "skip"`，仅在 glibc 兼容的主机上手动执行 `:Mason`，不包含任何自动安装集成。 |
 
+在所用配置的 `features` 中启用开关。新仓库需按原模式重装，关闭开关后原有检出可保留在磁盘上。用 `:TSContext toggle`、`:RenderMarkdown buf_toggle` 和 `:AerialToggle` 控制各视图。用 `:ClangdAST` 查看 clangd 的语法树。仅在没有已附加 LSP 的 Shell 缓冲区中显式运行 `:AzaleaLint`，它调用 `shellcheck`。Blink `v1.10.2` 使用 Lua 匹配器。CodeDiff `v4.2.2` 需在确认依赖后手动构建引擎或显式运行 `:CodeDiff install` 并重启。Mason 只通过 `:Mason` 手动使用。
+
 <a name="tier-3"></a>
 
 #### Tier 3 — 外部 Neovim 前端工具目录（4 个仓库）
@@ -176,11 +184,12 @@ Core 仓库默认全部启用，具体加载条件由各自职责与本地覆盖
 | --- | --- |
 | `colorscheme` | 默认未设置（确认真彩色终端后默认使用 `catppuccin-mocha`）。选择任意 `catppuccin*` 变体时保持 Core 的 Catppuccin 插件启用并遵守真彩色门控；选择非 Catppuccin 配色时禁用 Core 的 Catppuccin 插件规格并应用指定配色。 |
 | `icon_style` | 默认 `"ascii"`，可显式选择 `"glyph"`。 |
-| `autoformat` | 默认 `false`。`v0.1` 只校验并保存该值，不注册保存钩子。`v0.2` 起可显式启用保存时格式化。 |
+| `autoformat` | 默认 `false`。仅显式启用后，才在保存普通可写 C/C++ 文件前格式化。跳过大文件和纯文本阅读。 |
 | `largefile` | 可选阈值表 `{ max_bytes = 1048576, max_lines = 25000 }`（1 MiB 或 25,000 行，含边界），控制自动大文件阅读分级。 |
-| `features.*` | 布尔开关，默认均为 `false`，`v0.1` 中仅 `features.osc52_bidirectional` 生效。Tier-2 开关从 `v0.2` 起生效。 |
+| `features.*` | 默认均为 `false`。分别启用 12 个仓库、4 个同仓模块以及独立的 `osc52_bidirectional`。 |
 | `tools.*` | 按目录 ID 设置的布尔开关，默认均为 `false`。参考 ID 为 `octo`、`leetcode` 和 `lazygit`。从 `v0.3` 起，启用后工具入口在安装完成时可用。 |
 | `toolchains` | 可选的已声明主机可执行文件路径映射（如 `clangd`、`clang_format`、`fzf`、`rg`、`fd`、`gh`），直接传给调用方而不修改全局 `PATH`。 |
+| `managed` | 默认空表。按工具名声明本地托管产物，需提供绝对路径 `path`、`platform`（如 `Linux-x86_64`）、最低 `glibc`（如 `2.34`）和来自可信来源的 64 位十六进制 `sha256`。验证失败会停用该绑定。 |
 | `projects` | 可选的受信任项目覆盖映射（按项目根路径索引，加载时展开并规范化），使用 `toolchains = { ... }` 配置普通 CLI 可执行文件（如 `rg`、`fd`、`fzf`、`git`、`clang_format`），并使用结构化条目配置语言服务端，例如 `cpp_lsp = { server = "ccls", cmd = "/usr/bin/ccls", args = { "-v=-2" } }`。 |
 
 ```lua
@@ -221,6 +230,14 @@ return {
     -- clang_format = "/usr/bin/clang-format",
     -- gh = "/usr/bin/gh",
   },
+  managed = {
+    -- clang_format = {
+    --   path = "/path/to/clang-format",
+    --   platform = "Linux-x86_64",
+    --   glibc = "2.34",
+    --   sha256 = "<trusted 64-digit hexadecimal digest>",
+    -- },
+  },
   projects = {
     -- ["~/src/example-cpp"] = {
     --   toolchains = { rg = "/usr/bin/rg" },
@@ -244,7 +261,9 @@ return {
 
 ### REQ-TOOL-01
 
-按信任的项目覆盖、已声明的主机可执行文件、已验证的托管产物的顺序解析工具；当上述高层均未配置或未安装时，回落到只读主机 `PATH` 发现（任意显式项目或主机绑定损坏时立即中止，绝不静默回落）。将选定的可执行文件和参数直接传给调用方，把环境变更限制在子进程内。保持编辑器的全局 `PATH`。通过 `:checkhealth azalea` 报告缺失或不兼容的命令以及版本或路径漂移。托管二进制在使用前通过平台、ABI 和摘要检查。`v0.1` 暂未提供托管二进制。
+依次检查受信任的项目覆盖、已声明的主机可执行文件和已验证的托管产物。仅在三者均未设置时，只读查找主机 `PATH`。任意一级显式绑定损坏时立即停止解析。将选定的可执行文件和参数直接传给调用方，把环境变更限制在子进程内。保持编辑器的全局 `PATH`。通过 `:checkhealth azalea` 报告缺失或不兼容的命令以及版本或路径漂移。托管二进制在使用前通过平台、ABI 和摘要检查。`v0.2` 仅接受用户事先准备并在受信任配置中声明的产物。不会自动信任 Mason 安装的程序。
+
+托管工具校验通过 LuaJIT FFI 读取主机 glibc 版本，用系统 GNU `sha256sum` 比对可执行文件。平台和最低 glibc 要求取自受信任的本地声明。动态库依赖需另行确认。
 
 ### REQ-TOOL-02
 

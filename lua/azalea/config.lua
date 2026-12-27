@@ -24,6 +24,7 @@ local function defaults()
     },
     tools = { octo = false, leetcode = false, lazygit = false },
     toolchains = {},
+    managed = {},
     projects = {},
   }
 end
@@ -54,6 +55,10 @@ local function toolchains(value, field)
     if nonempty(name) and nonempty(path) then
       result[name] = path
     else
+      -- Preserve an explicitly broken binding so consumers cannot fall through to PATH.
+      if nonempty(name) then
+        result[name] = ""
+      end
       warn(field .. "." .. tostring(name), "a nonempty tool name and path")
     end
   end
@@ -61,7 +66,7 @@ local function toolchains(value, field)
 end
 
 local function valid_server(record)
-  if type(record) ~= "table" or not nonempty(record.server) or not nonempty(record.cmd) then
+  if type(record) ~= "table" or (record.server ~= "clangd" and record.server ~= "ccls") or not nonempty(record.cmd) then
     return false
   end
   if record.args ~= nil then
@@ -69,7 +74,7 @@ local function valid_server(record)
       return false
     end
     for _, arg in ipairs(record.args) do
-      if type(arg) ~= "string" then
+      if type(arg) ~= "string" or arg:find("\0", 1, true) then
         return false
       end
     end
@@ -100,7 +105,8 @@ local function project(key, value)
     if valid_server(value.cpp_lsp) then
       entry.cpp_lsp = value.cpp_lsp
     else
-      warn(field .. ".cpp_lsp", "server and cmd strings with an optional list of string args")
+      entry.invalid_cpp_lsp = true
+      warn(field .. ".cpp_lsp", "clangd or ccls, a cmd path and an optional list of string args")
     end
   end
   M.options.projects[root] = entry
@@ -133,6 +139,10 @@ local function apply(profile)
       end
     elseif key == "toolchains" then
       out.toolchains = toolchains(value, key)
+    elseif key == "managed" then
+      -- Validate each record on selection. Dropping a malformed record here
+      -- would silently authorize the corresponding PATH executable.
+      out.managed = container(value, key)
     elseif key == "projects" then
       for root, entry in pairs(container(value, key)) do
         project(root, entry)

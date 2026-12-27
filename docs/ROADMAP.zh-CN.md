@@ -4,7 +4,7 @@
 
 # Azalea.nvim 路线图
 
-Azalea.nvim [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) 于 2026-12-27 面向 Linux x86-64 发布。验收通过的提交见[发布记录](V0.1_RELEASE.zh-CN.md#release-record)。后续里程碑为计划中的工作。
+Azalea.nvim [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) 于 2026-12-27 面向 Linux x86-64 发布。验收通过的提交见[发布记录](V0.1_RELEASE.zh-CN.md#release-record)。Azalea.nvim [`v0.2.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.2.0) 在同一平台上新增 C/C++ 和 Git 工作流。详见 [v0.2 发布记录](V0.2_RELEASE.zh-CN.md#release-record)。后续里程碑为计划中的工作。
 
 <a name="roadmap-overview"></a>
 
@@ -31,7 +31,7 @@ Azalea.nvim [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.
 - 引入 `poryatlas/devon.nvim`，通过精简的 `lua/azalea/ui/` 宿主桥接层配置主题、全局 `mini.input` 与 `fzf-lua` 适配器以及 `mini.statusline` 单行进度。`lazy-lock.json` 将 [Devon `v0.2.1`](https://github.com/poryatlas/devon.nvim/releases/tag/v0.2.1) 锁定在提交 `4cf867648d1e94c5e165c9962f5eead3babe3e5f`。提供默认纯键盘 SSH 操作和大文件阅读模式。[工具包设计](UI_TOOLKIT_DESIGN.md)
 - 运行 `:checkhealth azalea` 获取被动诊断。CI 检查 shell 语法，并在 Neovim `0.12.0`、`0.12.6` 和 `0.13.0` 上运行隔离测试套件。
 
-按照[验证指南](../specs/001-v01-foundation/quickstart.md)准备镜像并导出 `AZALEA_PLUGIN_CACHE`。分别将 `NVIM_BIN` 设为各版本可执行文件的绝对路径并导出。在仓库根目录运行 `sh tests/run.sh` 执行离线测试，运行 `sh tests/smoke.sh startup oil health` 检查启动行为，并运行 `python3 tests/pty_osc52_spec.py` 收集 PTY 证据。
+复验 `v0.1.0` 时，请检出对应标签，按照[验证指南](../specs/001-v01-foundation/quickstart.md)准备镜像并导出 `AZALEA_PLUGIN_CACHE`。分别将 `NVIM_BIN` 设为各版本可执行文件的绝对路径并导出。在仓库根目录运行 `sh tests/run.sh` 执行离线测试，运行 `sh tests/smoke.sh startup oil health` 检查启动行为，并运行 `python3 tests/pty_osc52_spec.py` 收集 PTY 证据。
 
 <a name="v01-exit-criteria"></a>
 
@@ -53,6 +53,8 @@ Azalea.nvim [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.
 - 固定 `nvim-treesitter` 及其文本对象的 `main` 版本。独立于编辑器暂存兼容的解析器和查询，使编辑时无需 `tree-sitter-cli`。
 - 通过 `nvim-lspconfig` 使用原生 `vim.lsp.config` 与 `vim.lsp.enable`，首次 LSP 初始化前注册 `blink.cmp` 补全能力，并通过 `conform.nvim` 显式格式化。默认用 `clangd`，项目可显式启用 `ccls -v=-2`，并保持 `autoformat = false`。
 - 使用 `gitsigns.nvim` 处理缓冲区变更块，使用 `vim-fugitive` 处理仓库工作流。交付全部 Tier-2 可选模块，即 **12 个仓库和 4 个同仓 `mini.nvim` 模块**，默认关闭所有开关。
+- 空白交互启动时居中显示快捷键提示，按用途对项目快捷键分组，在窄屏上精简状态行。默认界面无需图标字体。
+- 有未保存修改时取消会话加载，保留草稿和窗口布局。LSP 悬浮文档支持用 `Esc` 关闭，窄窗口中也能辨认大文件标记和改名后的文件。
 
 <a name="v02-exit-criteria"></a>
 
@@ -60,6 +62,8 @@ Azalea.nvim [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.
 
 - 在编辑环境没有 `tree-sitter-cli` 时加载 C++ 解析器和查询。验证真实 C/C++ 工作树，包括源码树外的编译数据库、在首次 LSP `initialize` 请求前注册补全能力并在初始化后验证补全、格式化程序的文件名发现，以及保存时不自动格式化。[工具链需求](PRD.zh-CN.md#toolchains)
 - 验证单一职责、Tier-2 默认关闭、全局 `PATH` 保持原值，以及补全与增强 diff 不隐式下载原生组件。分别测量冷启动、热启动、首次检索和首次语言操作。[插件矩阵](PRD.zh-CN.md#plugin-matrix)
+
+[v0.2 验收记录](../specs/002-v02-editor/quickstart.md)分别列出三版 Neovim 的离线、PTY / OSC 52、真实语言服务和计时结果。解析器由 `scripts/parsers.lua` 显式构建，普通启动不下载原生组件。
 
 <a name="v03"></a>
 

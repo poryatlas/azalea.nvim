@@ -10,31 +10,33 @@
   <a href="docs/PRD.md">Product requirements</a> · <a href="docs/ROADMAP.md">Roadmap</a> · <a href="CONTRIBUTING.md">Contributing</a> · <a href="LICENSE">MIT License</a>
 </p>
 
-`poryatlas/azalea.nvim` takes its name from Azalea Town in Johto. The icon depicts Slowpoke Well. Azalea.nvim [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) is available for Linux x86-64. See the [release notes and test results](docs/V0.1_RELEASE.md).
+`poryatlas/azalea.nvim` takes its name from Azalea Town in Johto. The icon depicts Slowpoke Well. Azalea.nvim [`v0.2.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.2.0) adds C/C++ intelligence, Git workflows and optional plugins for Linux x86-64. See the [release notes and test results](docs/V0.2_RELEASE.md).
 
 <a name="readme-design"></a>
 
 ## Project Design
 
-1. **`v0.1` editor.** Azalea uses Neovim 0.12+ and standalone `folke/lazy.nvim` without inheriting a distribution. Defaults include `mouse = ""`, copy-only OSC 52 over SSH, `autoformat = false`, and a large-file reading mode. Tool bindings preserve the global `PATH`. `:checkhealth azalea` checks dependencies with timeouts and starts no daemons.
-2. **Later milestones.** `v0.2` targets C/C++ intelligence and Git workflows. The opt-in `tools.*` catalog and `install.sh --tools <id>` are planned for `v0.3`. External tools own their credentials and domain logic.
+1. **`v0.2` editor.** Azalea uses Neovim 0.12+ and standalone `folke/lazy.nvim` without inheriting a distribution. Defaults include `mouse = ""`, copy-only OSC 52 over SSH, `autoformat = false`, and a large-file reading mode. Tool bindings preserve the global `PATH`. `:checkhealth azalea` checks dependencies with timeouts and starts no daemons.
+2. **Languages and tools.** C/C++ intelligence, Git workflows and all Tier-2 options are available. The opt-in `tools.*` catalog and `install.sh --tools <id>` are planned for `v0.3`. External tools own their credentials and domain logic.
 
 <a name="readme-installation"></a>
 
 ## Installation and Restore
 
-Use Neovim `>= 0.12.0`, Git `>= 2.17`, `flock`, GNU coreutils, `find`, `awk`, `rg`, `fd`, and `fzf >= 0.36.0`. Run these commands outside your Neovim configuration and plugin directories. The separate app name `azalea` preserves your default `nvim` configuration. Installation fetches plugins from GitHub by default. For offline installation, supply [local mirrors](CONTRIBUTING.md#contributing-verification).
+Use Neovim `>= 0.12.0`, Git `>= 2.17`, `flock`, GNU coreutils, `find`, `awk`, `rg`, `fd`, and `fzf >= 0.36.0`. Run these commands outside your Neovim configuration and plugin directories. The separate app name `azalea-v02` keeps your default `nvim` configuration and the [`v0.1.0` installation](docs/V0.1_RELEASE.md#release-record) under `azalea` intact. Installation fetches plugins from GitHub by default. For offline installation, supply [local mirrors](CONTRIBUTING.md#contributing-verification).
 
 ```sh
-git clone --branch v0.1.0 --single-branch https://github.com/poryatlas/azalea.nvim.git &&
-  cd ./azalea.nvim &&
-  export NVIM_APPNAME=azalea &&
+git clone --branch v0.2.0 --single-branch https://github.com/poryatlas/azalea.nvim.git azalea.nvim-v0.2.0 &&
+  cd ./azalea.nvim-v0.2.0 &&
+  export NVIM_APPNAME=azalea-v02 &&
   sh install.sh --check &&
   sh install.sh --install &&
   nvim .
 ```
 
-Run `:checkhealth azalea` inside Neovim. Press `<Space>?` for key mappings, `<Space>ff` to find files, or `<Space>fg` to search text. In a new terminal, start with `NVIM_APPNAME=azalea nvim .`.
+In a new terminal, run `NVIM_APPNAME=azalea-v02 nvim .`. Run `:checkhealth azalea` inside Neovim. Press `<Space>?` for key mappings, `<Space>ff` to find files, or `<Space>fg` to search text.
+
+To upgrade a copy installation in place, close the old instance and substitute its app name for `azalea-v02` throughout. Keep the printed restore command. See [upgrade and rollback](docs/V0.2_RELEASE.md#upgrade) for details.
 
 | Invocation | Behavior |
 | --- | --- |
@@ -43,19 +45,60 @@ Run `:checkhealth azalea` inside Neovim. Press `<Space>?` for key mappings, `<Sp
 | `sh install.sh --install --symlink` | Link the configuration to this checkout and use its local settings. Check this mode first with `sh install.sh --check --symlink`. |
 | `sh install.sh --restore <id>` | Use the restore command printed at installation with the same backup root to recover the recorded configuration and plugins. |
 
-The installer verifies all 9 repositories' `HEAD` SHAs and loadability against the read-only `lazy-lock.json` in staging. It then backs up the affected XDG configuration and plugin directories outside the checkout, by default under `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`. Installation and restore preserve live state and cache. Ordinary startup stays offline with `install.missing = false` and `checker.enabled = false`. Never invoke `nvim --headless "+Lazy! sync" +qa` during installation or updates. See the [installer contract](docs/PRD.md#installer-contract).
+The `v0.2` installer verifies `HEAD` SHAs and loadability for all 16 Core repositories and the selected Tier-2 repositories against the read-only `lazy-lock.json` in staging. It then backs up the affected XDG configuration and plugin directories outside the checkout, by default under `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`. Installation and restore preserve live state and cache. Ordinary startup stays offline with `install.missing = false` and `checker.enabled = false`. Never invoke `nvim --headless "+Lazy! sync" +qa` during installation or updates. See the [installer contract](docs/PRD.md#installer-contract).
 
 <a name="readme-platforms"></a>
 
 ## Neovim and Platform Support
 
-The API floor is **Neovim >= 0.12.0** and the reference version is **0.12.6**. CI also tests **0.13.0** for compatibility. Official Linux x86-64 prebuilt Neovim requires `GLIBC_2.34`. Probe the selected Neovim executable first; if the prebuilt binary cannot run on an older-glibc Linux server (e.g., glibc 2.32), build a supported Neovim version from source and re-run `sh install.sh --check`. Note that `lazy.nvim`'s default partial-clone path requires Git >= 2.19, so `install.sh` uses a compatible checkout path on older Git hosts.
+The API floor is **Neovim >= 0.12.0** and the reference version is **0.12.6**. You can also use **0.13.0**, which CI tests for compatibility. Official Linux x86-64 prebuilt Neovim requires `GLIBC_2.34`. Probe the selected Neovim executable first; if the prebuilt binary cannot run on an older-glibc Linux server (e.g., glibc 2.32), build a supported Neovim version from source and re-run `sh install.sh --check`. Note that `lazy.nvim`'s default partial-clone path requires Git >= 2.19, so `install.sh` uses a compatible checkout path on older Git hosts.
 
 Official `tree-sitter-cli` binaries can require `GLIBC_2.35`–`GLIBC_2.39`, and official Neovim ships without a C++ parser. Build or stage compatible parsers and queries separately so day-to-day editing needs no `tree-sitter-cli`. See the [toolchain requirements](docs/PRD.md#toolchains).
+
+<a name="readme-editor"></a>
+
+## C/C++ and Git
+
+After installing `v0.2`, keep the same `NVIM_APPNAME` and XDG environment. Run this separate step from the checkout with Git, tar and a C compiler (default `cc`). It fetches pinned grammar sources unless you supply an [offline cache](specs/002-v02-editor/quickstart.md).
+
+```sh
+nvim --headless -u NONE -i NONE --noplugin -l scripts/parsers.lua
+```
+
+Restart to use the ABI-checked C and C++ parsers and queries. Select functions with `af`/`if`, classes with `ac`/`ic` and arguments with `aa`/`ia`. Native Visual `an`/`in` remain available. Rebuild after a query pin changes. A failed build preserves the last generation. Installer restore leaves parsers alone.
+
+Provide `clangd`, `clang-format` and the project's `compile_commands.json`. Blink offers completions as you type. Use `<C-n>` and `<C-p>` to move, `<C-y>` to accept or `<C-e>` to cancel. Press `<Space>cf` for the current file's `.clang-format` style. Saving preserves spacing by default. Check missing bindings with `:checkhealth azalea`. Find the config directory with `:echo stdpath('config')`. This example in its `lua/azalea/local.lua` selects an out-of-tree build and two optional features.
+
+```lua
+return {
+  features = { quicker = true, friendly_snippets = true },
+  toolchains = { clang_format = "/usr/bin/clang-format" },
+  projects = {
+    ["~/src/example"] = {
+      cpp_lsp = {
+        server = "clangd",
+        cmd = "/usr/bin/clangd",
+        args = { "--compile-commands-dir=/path/to/build" },
+      },
+    },
+  },
+}
+```
+
+For ccls, replace the project's `cpp_lsp` with `{ server = "ccls", cmd = "/usr/bin/ccls", args = { "-v=-2" } }`. After enabling new repositories, rerun `sh install.sh --install` in the original mode (add `--symlink` for linked installs) and restart. The example enables an enhanced quickfix list and snippets including `#guard`. [All switches and manual prerequisites](docs/PRD.md#tier-2)
+
+Move between hunks with `]c` and `[c`. Use `<Space>hp` to preview a hunk (`Esc` closes it), `<Space>hs` to stage, `<Space>hr` to reset and `<Space>hb` for line blame. Large and plain reads skip hunk signs. Use `:Git` for status, `:Gclog` for history, `:Gdiffsplit HEAD` for a native comparison and `:Git difftool --name-status` to list changes.
 
 <a name="readme-ui"></a>
 
 ## Base UI for Tool Controls
+
+In `v0.2`, start `nvim` with no file or directory to see centered shortcut hints. The first keystroke dismisses them without modifying the buffer. The default ASCII labels need no icon font.
+
+- Press `<Space>?` for project shortcuts grouped by task. Use `Backspace` to go up one level and `Esc` to close. Run `:WhichKey` for the full list.
+- Save the project session with `<Space>ss` and restore it with `<Space>sl`. If a buffer has unsaved changes, Azalea names it and keeps the current layout. Save your work and try again.
+- Press `K` on a symbol to see LSP documentation and `Esc` to close it. The statusline shows `[Large]` when large-file mode limits background work. This mode still allows editing.
+- Press `<Space>tt` to open the shared terminal. To hide it and keep the shell running, press `Ctrl-\` then `Ctrl-N` to leave Terminal mode, followed by `<Space>tt`.
 
 Azalea pins [`poryatlas/devon.nvim` `v0.2.1`](https://github.com/poryatlas/devon.nvim/releases/tag/v0.2.1). This version preserves the first character typed immediately after opening a prompt from Terminal mode. Devon provides native layouts, trees, multilingual tables, streaming logs, live filters, and Cancel-default confirmation. Azalea's thin `lua/azalea/ui/` bridge configures Devon once, registers the Core `mini.input` and `fzf-lua` global prompts, and displays Devon's single-line progress in `mini.statusline`. Standalone clients use `require("devon")` directly and inherit the host's styling and progress integration when running inside Azalea. See the [Base UI contract](docs/PRD.md#base-ui) and [toolkit design](docs/UI_TOOLKIT_DESIGN.md).
 
@@ -65,11 +108,11 @@ Azalea pins [`poryatlas/devon.nvim` `v0.2.1`](https://github.com/poryatlas/devon
 
 | Tier | Unique Git repositories | Default |
 | --- | --- | --- |
-| [Core](docs/PRD.md#tier-1) | 16 | 9 in `v0.1`, 7 more planned for `v0.2`. |
+| [Core](docs/PRD.md#tier-1) | 16 | Enabled. The 9 pins from `v0.1` are unchanged. `v0.2` adds 7. |
 | [First-class opt-in](docs/PRD.md#tier-2) | 12 | Off. 4 same-repo `mini.nvim` modules are also opt-in. |
 | [External tool catalog](docs/PRD.md#tier-3) | 4 | Off. Native-terminal TUIs and the monorepo packaging pattern add 0 repositories. |
 
-The roadmap covers **32 unique Git plugin repositories**. Tier-2 and Tier-3 settings remain inactive in `v0.1`. Neovim built-ins, same-repo modules, Tree-sitter parser artifacts, and external CLIs are counted separately. Set `colorscheme`, `icon_style`, `autoformat`, `largefile`, `features.*`, `tools.*`, `toolchains`, and `projects` in the gitignored `lua/azalea/local.lua`. See the [local configuration schema](docs/PRD.md#local-configuration).
+The roadmap covers **32 unique Git plugin repositories**. The current lock covers 28. Tier-2 installation is opt-in. Tier 3 is reserved for `v0.3`. Neovim built-ins, same-repo modules, Tree-sitter parser artifacts, and external CLIs are counted separately. Set `colorscheme`, `icon_style`, `autoformat`, `largefile`, `features.*`, `tools.*`, `toolchains`, `managed`, and `projects` in the gitignored `lua/azalea/local.lua`. See the [local configuration schema](docs/PRD.md#local-configuration).
 
 <a name="readme-roadmap"></a>
 

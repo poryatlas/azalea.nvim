@@ -83,8 +83,8 @@ chmod +x "$case_dir/old"
 printf 'return {toolchains={fzf="%s"}}\n' "$case_dir/old" >"$source_dir/$profile"
 expect 2 --check --symlink
 # A system plugin must never enter the installer's disposable stage.
-mkdir -p "$case_dir/foreign/stage/plugin" "$case_dir/foreign/stage/site/plugin"
-for directory in "$case_dir/foreign/stage/plugin" "$case_dir/foreign/stage/site/plugin"; do
+mkdir -p "$case_dir/foreign/$NVIM_APPNAME/plugin" "$case_dir/foreign/$NVIM_APPNAME/site/plugin"
+for directory in "$case_dir/foreign/$NVIM_APPNAME/plugin" "$case_dir/foreign/$NVIM_APPNAME/site/plugin"; do
   echo 'error("host plugin entered staged probe")' >"$directory/foreign.lua"
 done
 XDG_CONFIG_DIRS="$case_dir/foreign" XDG_DATA_DIRS="$case_dir/foreign" install_ok
@@ -150,7 +150,8 @@ chmod u-x "$backup/archive/config/$odd"
 cp -p "$config/init.lua" "$case_dir/good"
 echo bad >>"$config/init.lua"
 expect 4 --restore "$id"
-[ -d "$plugins/lazy.nvim" ] && [ "$(cat "$backup/status")" = ready ]
+[ -d "$plugins/lazy.nvim" ]
+[ "$(cat "$backup/status")" = ready ]
 cp -p "$case_dir/good" "$config/init.lua"
 p=$plugins/mini.nvim
 for extra in .git/unexpected .git/objects/notes .git/objects/pack/notes unexpected .git/refs/stash .git/refs/heads/new .git/refs/tags/new; do
@@ -218,13 +219,15 @@ for tool in sh dash awk find flock sha256sum readlink chmod \
   [ ! -x "/usr/bin/$tool" ] || ln -sf "/usr/bin/$tool" "$case_dir/recovery/"
 done
 PATH=$case_dir/recovery expect 0 --restore "$id" --nvim /broken --git /broken
-[ "$(cat "$config/$odd")" = prior ] && [ "$(cat "$config/notes")" = extra ]
+[ "$(cat "$config/$odd")" = prior ]
+[ "$(cat "$config/notes")" = extra ]
 [ "$(
   readlink -n "$plugins/oil.nvim"
   printf .
 )" = "$odd." ]
 [ "$(readlink "$plugins/devon.nvim")" = ../missing ]
-[ "$(cat "$plugins/lazy.nvim")" = file ] && [ "$(cat "$plugins/mini.nvim/old")" = previous ]
+[ "$(cat "$plugins/lazy.nvim")" = file ]
+[ "$(cat "$plugins/mini.nvim/old")" = previous ]
 [ "$(cat "$XDG_STATE_HOME/$NVIM_APPNAME/undo/history")" = history ]
 [ "$(cat "$XDG_CACHE_HOME/$NVIM_APPNAME/test")" = cache ]
 expect 4 --restore "$id"

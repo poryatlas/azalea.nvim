@@ -9,17 +9,20 @@ fi
 shift
 unset VIMINIT EXINIT VIM VIMRUNTIME NVIM NVIM_LOG_FILE AZALEA_BACKUP_ROOT AZALEA_SCENARIO LUA_PATH LUA_CPATH LUA_INIT
 usage() {
-  echo "Usage: sh tests/run.sh [--unit | --core | --ui | --standalone | --install]" >&2
+  echo "Usage: sh tests/run.sh [--unit | --core | --ui | --standalone | --editor | --install]" >&2
   exit 1
 }
 if [ "$#" = 0 ]; then
-  for mode in --unit --core --ui --standalone --install; do
+  for mode in --unit --core --ui --standalone --editor --install; do
     echo "Testing $mode ($NVIM_BIN)"
     sh "$root/tests/run.sh" --isolated "$mode"
   done
   exit 0
 fi
 [ "$#" = 1 ] || usage
+if [ "$1" = --editor ]; then
+  exec sh "$root/tests/editor.sh" --isolated
+fi
 if [ "$1" = --install ]; then
   exec dash "$root/tests/install_spec.sh" --isolated
 fi

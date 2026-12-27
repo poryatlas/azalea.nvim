@@ -97,17 +97,42 @@ local function before_read(ev)
   vim.b[buf].azalea_largefile = st and st.type == "file" and st.size >= limits.max_bytes
 end
 
+-- The renderer checks its ignore callback only on initial attachment.
+-- Suspend only buffers it was rendering, leaving a user's buf_toggle off.
+local function sync_markdown(buf)
+  local markdown = package.loaded["render-markdown"]
+  local state = package.loaded["render-markdown.state"]
+  local config = state and state.get_config(buf)
+  if not markdown or not config then
+    return
+  end
+  local flags = vim.b[buf]
+  if flags.azalea_plain_read or flags.azalea_largefile then
+    if config.enabled then
+      api.nvim_buf_call(buf, markdown.buf_disable)
+      -- The pinned renderer treats nil as disabled. Its global and local
+      -- commands always write a boolean, even for a repeated disable.
+      config.enabled = nil
+    end
+  elseif config.enabled == nil then
+    api.nvim_buf_call(buf, markdown.buf_enable)
+  end
+end
+
+local opening_plain = false
+
 local function after_read(ev)
   local limits = require("azalea.config").options.largefile
   if api.nvim_buf_line_count(ev.buf) >= limits.max_lines then
     vim.b[ev.buf].azalea_largefile = true
   end
+  if not opening_plain then
+    sync_markdown(ev.buf)
+  end
   for _, win in ipairs(vim.fn.win_findbuf(ev.buf)) do
     adjust_window(win)
   end
 end
-
-local opening_plain = false
 
 local function plain_read(cmd)
   if vim.bo.modified and not cmd.bang then
@@ -145,6 +170,16 @@ local function plain_read(cmd)
   end
   local buf = api.nvim_get_current_buf()
   vim.b[buf].azalea_plain_read = true
+  sync_markdown(buf)
+  -- A hidden, already attached buffer can be reused without a FileType event.
+  for _, client in ipairs(vim.lsp.get_clients({ bufnr = buf, _uninitialized = true })) do
+    if client.name == "clangd" or client.name == "ccls" then
+      vim.lsp.buf_detach_client(buf, client.id)
+    end
+  end
+  if package.loaded.gitsigns then
+    package.loaded.gitsigns.detach(buf)
+  end
   vim.treesitter.stop(buf)
   vim.bo.syntax = "OFF"
   vim.bo.readonly = true
