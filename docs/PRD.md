@@ -21,7 +21,7 @@ Azalea [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) 
 
 ### REQ-CORE-01
 
-The API floor is **Neovim >= 0.12.0** and the reference version is **0.12.6**. Test **0.13.0** for compatibility. Advance the reference when the curated plugins jointly support the new version. Official Linux x86-64 prebuilt Neovim requires `GLIBC_2.34`. Probe the selected Neovim executable first; if the probe fails on an older-glibc Linux server (e.g., glibc 2.32), document and support building a supported Neovim version from source. Note that `lazy.nvim`'s default partial-clone path requires Git >= 2.19, so `install.sh` uses a compatible Git checkout path on older Git hosts.
+The API floor is **Neovim >= 0.12.0** and the reference version is **0.12.6**. Keep **0.13.0** as a tested upgrade option. Advance the reference when the curated plugins jointly support the new version. Official Linux x86-64 prebuilt Neovim requires `GLIBC_2.34`. Probe the selected Neovim executable first; if the probe fails on an older-glibc Linux server (e.g., glibc 2.32), document and support building a supported Neovim version from source. Note that `lazy.nvim`'s default partial-clone path requires Git >= 2.19, so `install.sh` uses a compatible Git checkout path on older Git hosts.
 
 | Native capability | Default or explicit action |
 | --- | --- |
@@ -75,7 +75,9 @@ Set `install.missing = false` and `checker.enabled = false` in `lazy.nvim`. Ordi
 | Global `vim.ui.input` and `vim.ui.select` | Use Core `mini.input` for the global floating `vim.ui.input` prompt (waiting for user submission while keeping editor events and background subprocess log streaming responsive). Register Core `fzf-lua` with `{ no_hide = true }` so Escape delivers `(nil, nil)` exactly once. Both adapters add zero repositories. |
 | Notifications and progress | Devon delegates one-shot messages to the configured notification renderer and tracks concurrent keyed progress. The most recently updated item appears in a single `mini.statusline` segment with a count of other active items. The segment displays LSP and tool-action progress and escapes literal `%`. `mini.statusline.section_lsp()` reports only the attached client count. Opt-in `mini.notify` is compact and borderless with `lsp_progress.enable = false` to avoid token collisions across same-name clients. |
 
-Leave global `vim.o.winborder` unset at `""`. The locked `folke/lazy.nvim` `v11.17.5` `lazy_backdrop` inherits the global option, and a non-empty border shrinks its backdrop frame. The empty default also preserves the `NuiLayout` containers used by optional Tier-3 `leetcode.nvim`. Devon specifies a border on every float. Azalea configures `"rounded"` for visible floats. Devon uses `"none"` for structural containers and as a fallback on tiny screens. [Toolkit design](UI_TOOLKIT_DESIGN.md)
+On narrow screens, simplify the statusline while keeping Oil, Aerial, the Git index and the shared terminal easy to identify. Reserve one sign column in regular files so diagnostics and Git signs do not shift the text. Use high contrast for the selected completion item with Catppuccin.
+
+Leave global `vim.o.winborder` unset at `""`. The locked `folke/lazy.nvim` `v11.17.5` `lazy_backdrop` inherits the global option, and a non-empty border shrinks its backdrop frame. The empty default also preserves the `NuiLayout` containers used by optional Tier-3 `leetcode.nvim`. Devon specifies a border on every float. Azalea sets `"rounded"` individually for visible Devon floats, `mini.input`, Blink, diagnostic floats and Git hunk previews. Devon uses `"none"` for structural containers and as a fallback on tiny screens. [Toolkit design](UI_TOOLKIT_DESIGN.md)
 
 ### REQ-UI-02
 
@@ -111,7 +113,7 @@ All Core repositories are enabled by default, with conditional loading for their
 | 1 | `folke/lazy.nvim` | Standalone plugin manager with `install.missing = false` and `checker.enabled = false`. |
 | 2 | `nvim-mini/mini.nvim` | 5 Core modules. `mini.surround` uses `gs`. `mini.statusline` adds a single-line LSP and action progress segment. `mini.icons` defaults to `style = "ascii"` with opt-in `"glyph"`. `mini.bufremove` uses `<leader>bd`. `mini.input` provides floating `vim.ui.input`. |
 | 3 | `poryatlas/devon.nvim` | `v0.2.1` supplies native windows, layouts, keyboard help, trees, tables, streaming logs, live filters, confirmation, explicit copying, and shared progress. See the [Base UI contract](#base-ui) and [toolkit design](UI_TOOLKIT_DESIGN.md). |
-| 4 | `folke/which-key.nvim` | Manual key discovery on `<leader>?` with `triggers = {}`. |
+| 4 | `folke/which-key.nvim` | Keep `triggers = {}`. Open project groups with `<leader>?` and the full list with `:WhichKey`. Hide empty groups. |
 | 5 | `catppuccin/nvim` | Default RGB dark scheme `catppuccin-mocha`. Apply after confirmed truecolor through `VimEnter` or `OptionSet termguicolors`, with native `default` as fallback. Stay enabled when `colorscheme` is unset or selects any `catppuccin*` flavor (`catppuccin`, `catppuccin-mocha`, `catppuccin-macchiato`, `catppuccin-frappe`, `catppuccin-latte`), and set `enabled = false` automatically only when `local.lua` selects a non-Catppuccin scheme. |
 | 6 | `folke/flash.nvim` | Normal-mode jump labels on `<leader>j` only. Set `modes.char.enabled = false` and `modes.search.enabled = false`. Load on invocation. |
 | 7 | `ibhagwan/fzf-lua` | Files, grep, buffers, symbols, and `vim.ui.select` with `{ no_hide = true }`. Bind `fzf`, `rg`, and `fd` explicitly and use the Git root as picker cwd in repositories. |

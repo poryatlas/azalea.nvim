@@ -64,7 +64,7 @@ export NVIM_APPNAME=azalea-v02 &&
 
 ## Neovim 与平台支持
 
-API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。CI 还在 **0.13.0** 上验证兼容性。官方 Linux x86-64 预编译 Neovim 要求 `GLIBC_2.34`。优先探测已选定的 Neovim 可执行文件；若预编译二进制无法在旧版 glibc Linux 服务器（例如 glibc 2.32）上运行，再从源码构建受支持的 Neovim 版本并重新运行 `sh install.sh --check`。`lazy.nvim` 默认的部分克隆路径要求 Git >= 2.19，因此 `install.sh` 在旧版 Git 主机上使用兼容的检出路径。
+API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。也可选用 **0.13.0**，CI 已覆盖该版本的兼容性测试。官方 Linux x86-64 预编译 Neovim 要求 `GLIBC_2.34`。优先探测已选定的 Neovim 可执行文件；若预编译二进制无法在旧版 glibc Linux 服务器（例如 glibc 2.32）上运行，再从源码构建受支持的 Neovim 版本并重新运行 `sh install.sh --check`。`lazy.nvim` 默认的部分克隆路径要求 Git >= 2.19，因此 `install.sh` 在旧版 Git 主机上使用兼容的检出路径。
 
 官方 `tree-sitter-cli` 二进制可能要求 `GLIBC_2.35`–`GLIBC_2.39`，官方 Neovim 不附带 C++ 解析器。单独构建或暂存兼容的解析器和查询，使日常编辑无需 `tree-sitter-cli`。见[工具链需求](docs/PRD.zh-CN.md#toolchains)。
 
@@ -100,11 +100,16 @@ return {
 
 若使用 ccls，将项目的 `cpp_lsp` 换为 `{ server = "ccls", cmd = "/usr/bin/ccls", args = { "-v=-2" } }`。启用新仓库后，用原安装模式重新运行 `sh install.sh --install`（链接安装加 `--symlink`），再重启。上例启用了增强的快速修复列表和含 `#guard` 的补全片段。[全部开关及手动依赖](docs/PRD.zh-CN.md#tier-2)
 
-用 `]c` 和 `[c` 跳转变更块，按 `<Space>hp` 预览、`<Space>hs` 暂存、`<Space>hr` 重置、`<Space>hb` 查看行归属。大文件和纯文本阅读停用变更标记。使用 `:Git` 查看状态、`:Gclog` 查历史、`:Gdiffsplit HEAD` 打开原生差异视图，或用 `:Git difftool --name-status` 列出变化。
+用 `]c` 和 `[c` 跳转变更块，按 `<Space>hp` 预览（`Esc` 关闭）、`<Space>hs` 暂存、`<Space>hr` 重置、`<Space>hb` 查看行归属。大文件和纯文本阅读停用变更标记。使用 `:Git` 查看状态、`:Gclog` 查历史、`:Gdiffsplit HEAD` 打开原生差异视图，或用 `:Git difftool --name-status` 列出变化。
 
 <a name="readme-ui"></a>
 
 ## 工具控制界面的 Base UI
+
+在 `v0.2` 中，不带文件或目录参数启动 `nvim` 时，空白页面会居中显示快捷键提示。按任意键即可收起提示，提示本身不会修改缓冲区。默认 ASCII 标签无需图标字体。
+
+- 按 `<Space>?` 查看按用途分组的项目快捷键，按 `Backspace` 逐级返回，按 `Esc` 关闭。用 `:WhichKey` 查看完整键位表。
+- 按 `<Space>tt` 打开共享终端。要收起窗口并保留正在运行的 shell，依次按 `Ctrl-\` 和 `Ctrl-N` 退出终端输入模式，再按 `<Space>tt`。
 
 Azalea 锁定了 [`poryatlas/devon.nvim` `v0.2.1`](https://github.com/poryatlas/devon.nvim/releases/tag/v0.2.1)。在终端输入模式下打开提示框并立即输入时，该版本会保留首字符。Devon 提供原生布局、树、多语言表格、流式日志、实时筛选和默认选中取消的确认框。Azalea 通过精简的 `lua/azalea/ui/` 桥接层配置 Devon 一次，注册 Core 的 `mini.input` 与 `fzf-lua` 全局交互，并在 `mini.statusline` 中显示 Devon 的单行进度。独立客户端直接使用 `require("devon")`，在 Azalea 中运行时自动沿用宿主样式和进度集成。见 [Base UI 约定](docs/PRD.zh-CN.md#base-ui)与[工具包设计](docs/UI_TOOLKIT_DESIGN.md)。
 

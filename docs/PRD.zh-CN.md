@@ -21,7 +21,7 @@ Azalea [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) 
 
 ### REQ-CORE-01
 
-API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。另在 **0.13.0** 上验证兼容性。待精选插件共同支持新版本后再更新参考版本。官方 Linux x86-64 预编译 Neovim 要求 `GLIBC_2.34`。安装前优先探测所选 Neovim 可执行文件的兼容性；若在旧版 glibc Linux 服务器（例如 glibc 2.32）上探测失败，再提供并记录从源码构建受支持 Neovim 版本的路径。`lazy.nvim` 默认的部分克隆路径要求 Git >= 2.19，因此 `install.sh` 在旧版 Git 主机上使用兼容的 Git 检出路径。
+API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。将已验证的 **0.13.0** 作为可选升级版本。待精选插件共同支持新版本后再更新参考版本。官方 Linux x86-64 预编译 Neovim 要求 `GLIBC_2.34`。安装前优先探测所选 Neovim 可执行文件的兼容性；若在旧版 glibc Linux 服务器（例如 glibc 2.32）上探测失败，再提供并记录从源码构建受支持 Neovim 版本的路径。`lazy.nvim` 默认的部分克隆路径要求 Git >= 2.19，因此 `install.sh` 在旧版 Git 主机上使用兼容的 Git 检出路径。
 
 | 原生能力 | 默认行为或显式操作 |
 | --- | --- |
@@ -75,7 +75,9 @@ API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。另在 *
 | 全局 `vim.ui.input` 与 `vim.ui.select` | 使用 Core 的 `mini.input` 提供全局浮动 `vim.ui.input` 输入（等待用户提交期间保持编辑器事件和后台子进程日志持续输出）。以 `{ no_hide = true }` 注册 Core 的 `fzf-lua`，使 Escape 恰好回调一次 `(nil, nil)`。两个适配器均不新增仓库。 |
 | 通知与进度 | Devon 将一次性消息委托给配置的通知渲染器，并按键跟踪并发进度。单行 `mini.statusline` 段显示最近更新的条目及其他活动条目的数量。此段显示 LSP 和工具操作进度，并转义字面 `%`。`mini.statusline.section_lsp()` 只显示已附加的客户端数量。可选的 `mini.notify` 使用紧凑无边框样式，并设 `lsp_progress.enable = false`，以避免同名客户端的进度令牌冲突。 |
 
-全局 `vim.o.winborder` 保持默认未设置值 `""`。锁定的 `folke/lazy.nvim` `v11.17.5` 的 `lazy_backdrop` 会继承全局选项，非空边框会使遮罩缩框。默认空值也保留可选 Tier-3 `leetcode.nvim` 所用 `NuiLayout` 容器的布局。Devon 为每个浮窗显式指定边框，Azalea 为可见浮窗配置 `"rounded"`。Devon 对结构容器以及屏幕过小时无法容纳边框的浮窗使用 `"none"`。[工具包设计](UI_TOOLKIT_DESIGN.md)
+窄屏下精简状态行，保留易于辨认的 Oil、Aerial、Git 索引和共享终端标识。常规文件预留一列符号，避免诊断或 Git 标记出现时正文横移。使用 Catppuccin 时提高补全选中项的对比度。
+
+全局 `vim.o.winborder` 保持默认未设置值 `""`。锁定的 `folke/lazy.nvim` `v11.17.5` 的 `lazy_backdrop` 会继承全局选项，非空边框会使遮罩缩框。默认空值也保留可选 Tier-3 `leetcode.nvim` 所用 `NuiLayout` 容器的布局。Devon 为每个浮窗显式指定边框，Azalea 分别为 Devon 可见浮窗、`mini.input`、Blink、诊断浮窗和 Git 变更块预览设置 `"rounded"`。Devon 对结构容器以及屏幕过小时无法容纳边框的浮窗使用 `"none"`。[工具包设计](UI_TOOLKIT_DESIGN.md)
 
 ### REQ-UI-02
 
@@ -111,7 +113,7 @@ Core 仓库默认全部启用，具体加载条件由各自职责与本地覆盖
 | 1 | `folke/lazy.nvim` | 独立插件管理器，设置 `install.missing = false` 和 `checker.enabled = false`。 |
 | 2 | `nvim-mini/mini.nvim` | 5 个 Core 模块。`mini.surround` 使用 `gs`。`mini.statusline` 添加单行 LSP 和操作进度段。`mini.icons` 默认 `style = "ascii"`，可选 `"glyph"`。`mini.bufremove` 使用 `<leader>bd`。`mini.input` 提供浮动 `vim.ui.input`。 |
 | 3 | `poryatlas/devon.nvim` | `v0.2.1` 提供原生窗口、布局、键盘帮助、树、表格、流式日志、实时筛选、确认框、显式复制和共享进度。详见 [Base UI 约定](#base-ui)与[工具包设计](UI_TOOLKIT_DESIGN.md)。 |
-| 4 | `folke/which-key.nvim` | 使用 `<leader>?` 手动查看按键提示，设置 `triggers = {}`。 |
+| 4 | `folke/which-key.nvim` | 保留 `triggers = {}`。按 `<leader>?` 查看项目快捷键分组，用 `:WhichKey` 查看完整键位表。隐藏空分组。 |
 | 5 | `catppuccin/nvim` | 默认 RGB 深色配色为 `catppuccin-mocha`。在 `VimEnter` 或 `OptionSet termguicolors` 确认真彩色后应用，原生 `default` 为回退。`colorscheme` 未设置或指定任意 `catppuccin*` 变体（`catppuccin`、`catppuccin-mocha`、`catppuccin-macchiato`、`catppuccin-frappe`、`catppuccin-latte`）时保持启用，仅当 `local.lua` 选择非 Catppuccin 配色时自动设置 `enabled = false`。 |
 | 6 | `folke/flash.nvim` | 只在普通模式使用 `<leader>j` 显示跳转标签。设置 `modes.char.enabled = false` 和 `modes.search.enabled = false`。调用时加载。 |
 | 7 | `ibhagwan/fzf-lua` | 搜索文件、文本、缓冲区、符号，并以 `{ no_hide = true }` 提供 `vim.ui.select`。显式绑定 `fzf`、`rg` 和 `fd`，在 Git 仓库内以仓库根目录为检索 cwd。 |

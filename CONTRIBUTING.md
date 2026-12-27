@@ -138,6 +138,8 @@ The upgrade test uses Neovim `0.12.6`. Keep the [`v0.1.0` release commit](docs/V
 )
 ```
 
+For UI changes, check a blank interactive start and `nvim .` separately. Verify that the first key both dismisses the hints and performs its normal action. In a narrow terminal without an icon font, check `<Space>?`, `Backspace`, `Esc` and the statusline.
+
 Opt in explicitly to live network or authenticated backend tests. Report commands, versions, and pass, fail, or unavailable results in the pull request. Include the reason for unavailable checks or versions.
 
 | Verification tier | Coverage |

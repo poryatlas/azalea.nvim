@@ -64,7 +64,7 @@ The `v0.2` installer verifies `HEAD` SHAs and loadability for all 16 Core reposi
 
 ## Neovim and Platform Support
 
-The API floor is **Neovim >= 0.12.0** and the reference version is **0.12.6**. CI also tests **0.13.0** for compatibility. Official Linux x86-64 prebuilt Neovim requires `GLIBC_2.34`. Probe the selected Neovim executable first; if the prebuilt binary cannot run on an older-glibc Linux server (e.g., glibc 2.32), build a supported Neovim version from source and re-run `sh install.sh --check`. Note that `lazy.nvim`'s default partial-clone path requires Git >= 2.19, so `install.sh` uses a compatible checkout path on older Git hosts.
+The API floor is **Neovim >= 0.12.0** and the reference version is **0.12.6**. You can also use **0.13.0**, which CI tests for compatibility. Official Linux x86-64 prebuilt Neovim requires `GLIBC_2.34`. Probe the selected Neovim executable first; if the prebuilt binary cannot run on an older-glibc Linux server (e.g., glibc 2.32), build a supported Neovim version from source and re-run `sh install.sh --check`. Note that `lazy.nvim`'s default partial-clone path requires Git >= 2.19, so `install.sh` uses a compatible checkout path on older Git hosts.
 
 Official `tree-sitter-cli` binaries can require `GLIBC_2.35`–`GLIBC_2.39`, and official Neovim ships without a C++ parser. Build or stage compatible parsers and queries separately so day-to-day editing needs no `tree-sitter-cli`. See the [toolchain requirements](docs/PRD.md#toolchains).
 
@@ -100,11 +100,16 @@ return {
 
 For ccls, replace the project's `cpp_lsp` with `{ server = "ccls", cmd = "/usr/bin/ccls", args = { "-v=-2" } }`. After enabling new repositories, rerun `sh install.sh --install` in the original mode (add `--symlink` for linked installs) and restart. The example enables an enhanced quickfix list and snippets including `#guard`. [All switches and manual prerequisites](docs/PRD.md#tier-2)
 
-Move between hunks with `]c` and `[c`. Use `<Space>hp` to preview, `<Space>hs` to stage, `<Space>hr` to reset and `<Space>hb` for line blame. Large and plain reads skip hunk signs. Use `:Git` for status, `:Gclog` for history, `:Gdiffsplit HEAD` for a native comparison and `:Git difftool --name-status` to list changes.
+Move between hunks with `]c` and `[c`. Use `<Space>hp` to preview a hunk (`Esc` closes it), `<Space>hs` to stage, `<Space>hr` to reset and `<Space>hb` for line blame. Large and plain reads skip hunk signs. Use `:Git` for status, `:Gclog` for history, `:Gdiffsplit HEAD` for a native comparison and `:Git difftool --name-status` to list changes.
 
 <a name="readme-ui"></a>
 
 ## Base UI for Tool Controls
+
+In `v0.2`, start `nvim` with no file or directory to see centered shortcut hints. The first keystroke dismisses them without modifying the buffer. The default ASCII labels need no icon font.
+
+- Press `<Space>?` for project shortcuts grouped by task. Use `Backspace` to go up one level and `Esc` to close. Run `:WhichKey` for the full list.
+- Press `<Space>tt` to open the shared terminal. To hide it and keep the shell running, press `Ctrl-\` then `Ctrl-N` to leave Terminal mode, followed by `<Space>tt`.
 
 Azalea pins [`poryatlas/devon.nvim` `v0.2.1`](https://github.com/poryatlas/devon.nvim/releases/tag/v0.2.1). This version preserves the first character typed immediately after opening a prompt from Terminal mode. Devon provides native layouts, trees, multilingual tables, streaming logs, live filters, and Cancel-default confirmation. Azalea's thin `lua/azalea/ui/` bridge configures Devon once, registers the Core `mini.input` and `fzf-lua` global prompts, and displays Devon's single-line progress in `mini.statusline`. Standalone clients use `require("devon")` directly and inherit the host's styling and progress integration when running inside Azalea. See the [Base UI contract](docs/PRD.md#base-ui) and [toolkit design](docs/UI_TOOLKIT_DESIGN.md).
 
