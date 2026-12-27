@@ -4,7 +4,7 @@
 
 # Azalea.nvim 路线图
 
-仓库已包含 `v0.1` 的实现及测试套件。Azalea.nvim `v0.1` 尚未正式发布。后续里程碑为计划中的工作。
+Azalea.nvim [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) 于 2026-12-27 面向 Linux x86-64 发布。验收通过的提交见[发布记录](V0.1_RELEASE.zh-CN.md#release-record)。后续里程碑为计划中的工作。
 
 <a name="roadmap-overview"></a>
 
@@ -39,7 +39,7 @@
 
 - 验证暂存复制和符号链接安装，恢复原本存在与缺失的路径，并在部署前拒绝不兼容的可执行文件、拉取失败、SHA 不匹配和无法加载的插件。验证日常启动时的零网络 I/O 以及首次运行 `nvim .`。[安装脚本约定](PRD.zh-CN.md#installer-contract)
 - 验证 Devon 在刷新与调整尺寸后的树选中与展开状态、CJK 表格高亮和稳定的行选择、输入期间的实时日志，以及 Escape 只触发一次取消回调。分别仅加载 Devon 及启用 Azalea 宿主桥接层运行同一控制台测试夹具。[Base UI](PRD.zh-CN.md#base-ui)
-- 在三个 Neovim 版本上通过宿主 PTY 验证连续输入、提交、Escape 取消以及终端焦点和模式恢复。发布 Azalea 前需完成仓库审查并通过托管 CI。[发布清单与证据](V0.1_RELEASE.zh-CN.md)
+- 在三个 Neovim 版本上通过宿主 PTY 验证连续输入、提交、Escape 取消以及终端焦点和模式恢复。发布 Azalea 前需完成仓库审查并通过托管 CI。[发布记录与验收结果](V0.1_RELEASE.zh-CN.md)
 - 分开报告 PTY 仅复制 OSC 52 的证据与无头 CI 结果。测试代表性大缓冲区和纯文本阅读方式。[运行需求](PRD.zh-CN.md#operations)
 
 <a name="v02"></a>

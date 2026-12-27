@@ -10,7 +10,7 @@
 
 `poryatlas/azalea.nvim` takes its name from Azalea Town in Johto. The [icon depicts Slowpoke Well](../assets/icon.png). The project uses the [MIT License](../LICENSE), Copyright 2026 Pory Atlas.
 
-The repository contains the unreleased Azalea `v0.1` implementation. It includes the reversible installer, native editor, 9 locked Core repositories, Base UI and `:checkhealth azalea`. The [roadmap](ROADMAP.md) separates this foundation from the language and Git workflows planned for `v0.2` and external tool provisioning planned for `v0.3`.
+Azalea [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) includes the reversible installer, native editor, 9 locked Core repositories, Base UI and `:checkhealth azalea`. The [roadmap](ROADMAP.md) separates this foundation from the language and Git workflows planned for `v0.2` and external tool provisioning planned for `v0.3`.
 
 1. **Native-first Neovim configuration.** Build from scratch on Neovim 0.12+ and standalone `folke/lazy.nvim`, with zero inheritance from third-party distributions. Prioritize C/C++ in a multi-language editor with keyboard-only SSH, explicit formatting and toolchain bindings, responsive large-file reading, and a thin Base UI host bridge in `lua/azalea/ui/`.
 2. **Neovim-frontend tool management.** Use the POSIX `install.sh` and a decoupled, opt-in catalog for standalone plugins, native-terminal TUIs, and monorepo clients. External tools own their domain logic and credentials. Provide passive, time-bounded probes through `:checkhealth azalea`.

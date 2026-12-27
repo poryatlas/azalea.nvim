@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-02
 
-**Status**: Draft
+**Status**: Released in [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0)
 
 **Input**: User description: "v0.1 整体基线（可恢复安装脚本 + 原生编辑器核心 + 基础 UI 契约与导航）"
 

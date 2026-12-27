@@ -2,7 +2,7 @@
 
 **Feature**: [spec.md](spec.md) | **Date**: 2026-12-02
 
-This research records plugin pins, Neovim `0.12.0`/`0.12.6` API boundaries, installer contention and backup semantics, and resolved clarifications from `spec.md`. D1 includes the subsequent dependency review for the unreleased Azalea `v0.1`.
+This research records plugin pins, Neovim `0.12.0`/`0.12.6` API boundaries, installer contention and backup semantics, and resolved clarifications from `spec.md`. D1 includes the subsequent dependency review for Azalea [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0).
 
 ---
 

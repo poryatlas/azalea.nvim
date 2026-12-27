@@ -10,7 +10,7 @@
   <a href="docs/PRD.md">Product requirements</a> · <a href="docs/ROADMAP.md">Roadmap</a> · <a href="CONTRIBUTING.md">Contributing</a> · <a href="LICENSE">MIT License</a>
 </p>
 
-`poryatlas/azalea.nvim` takes its name from Azalea Town in Johto. The icon depicts Slowpoke Well. This checkout contains the **unreleased `v0.1` implementation** for Linux x86-64. See the [release notes and outstanding checks](docs/V0.1_RELEASE.md).
+`poryatlas/azalea.nvim` takes its name from Azalea Town in Johto. The icon depicts Slowpoke Well. Azalea.nvim [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) is available for Linux x86-64. See the [release notes and test results](docs/V0.1_RELEASE.md).
 
 <a name="readme-design"></a>
 
@@ -23,9 +23,11 @@
 
 ## Installation and Restore
 
-Keep the checkout outside the target configuration and plugin directories. From the repository root, use Neovim `>= 0.12.0`, Git `>= 2.17`, `flock`, GNU coreutils, `find`, `awk`, `rg`, `fd`, and `fzf >= 0.36.0`. The example uses a separate app name, `azalea`, to preserve the default `nvim` configuration. Installation fetches plugins from GitHub by default. For offline installation, supply [local mirrors](CONTRIBUTING.md#contributing-verification).
+Use Neovim `>= 0.12.0`, Git `>= 2.17`, `flock`, GNU coreutils, `find`, `awk`, `rg`, `fd`, and `fzf >= 0.36.0`. Run these commands outside your Neovim configuration and plugin directories. The separate app name `azalea` preserves your default `nvim` configuration. Installation fetches plugins from GitHub by default. For offline installation, supply [local mirrors](CONTRIBUTING.md#contributing-verification).
 
 ```sh
+git clone --branch v0.1.0 --single-branch https://github.com/poryatlas/azalea.nvim.git
+cd azalea.nvim
 export NVIM_APPNAME=azalea
 sh install.sh --check && sh install.sh --install && nvim .
 ```
