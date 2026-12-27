@@ -93,7 +93,7 @@ end
 local function context()
   local origin = vim.b.azalea_health_source
   if origin and vim.api.nvim_buf_is_valid(origin.buf) and vim.api.nvim_win_is_valid(origin.win) then
-    return require("azalea.core.root").resolve(origin.buf, origin.cwd)
+    return require("azalea.core.root").resolve(origin.buf, origin.cwd), tools.project(origin.buf)
   end
 end
 
@@ -126,28 +126,42 @@ local function baseline()
   end
 end
 
-local function collect(root, cutoff)
+local function collect(root, project, cutoff)
   local jobs, selected, plugins = {}, {}, {}
   local function probe(cmd)
     local job = { cmd = cmd }
     jobs[#jobs + 1] = job
     return job
   end
-  for _, name in ipairs({ "git", "fzf", "rg", "fd" }) do
-    local tool = tools.resolve(name, { root = root })
+  -- Reserve two seconds for the concurrent probes even on uncached
+  -- managed toolchains. Health must never initialize a language server.
+  local deadline = cutoff - 2000 * ms
+  local function register(tool, optional)
+    tool.optional = optional
     if tool.status == "ok" then
       tool.version = probe({ tool.path, "--version" })
     end
-    selected[name] = tool
+    selected[tool.name] = tool
+  end
+  for _, name in ipairs({ "git", "fzf", "rg", "fd" }) do
+    register(tools.resolve(name, { root = root, deadline = deadline }))
+  end
+  local binding = { root = project, deadline = deadline }
+  register(tools.cpp(project, deadline), true)
+  register(tools.resolve("clang_format", binding), true)
+  if config.options.features.nvim_lint then
+    register(tools.resolve("shellcheck", binding), true)
   end
   for _, p in ipairs(require("azalea.plugin_manifest")) do
-    if p.release == "v0.1" and p.tier == "core" then
+    if require("azalea.lazy").selected(p) then
       local dir = vim.fn.stdpath("data") .. "/lazy/" .. p.name
       local item = { name = p.name, dir = dir }
       if vim.fn.isdirectory(dir) == 1 and selected.git.status == "ok" then
         item.head = probe({ selected.git.path, "-C", dir, "rev-parse", "HEAD" })
       end
       plugins[#plugins + 1] = item
+    else
+      h.info(p.name .. " disabled")
     end
   end
   M._probe(jobs, cutoff)
@@ -166,7 +180,17 @@ local function check_plugin(item, lock, git)
   if vim.fn.filereadable(entry) ~= 1 then
     h.error("missing " .. entry)
   else
-    local chunk, err = loadfile(entry)
+    local chunk, err
+    if entry:match("%.json$") then
+      chunk, err = pcall(function()
+        return vim.json.decode(table.concat(vim.fn.readfile(entry), "\n"))
+      end)
+    elseif entry:match("%.vim$") then
+      chunk = vim.fn.exists("*FugitiveHead") == 1
+      err = "Fugitive not loaded"
+    else
+      chunk, err = loadfile(entry)
+    end
     if not chunk then
       h.error("Invalid " .. entry .. " " .. err)
     else
@@ -203,12 +227,15 @@ local function environment(selected, path)
   for _, tool in vim.spairs(selected) do
     local description = ("%s (%s, %s) "):format(tool.name, tool.source, tool.managed_tier)
     if tool.status ~= "ok" then
-      h.error(description .. tool.error)
+      local report = tool.optional and tool.status == "missing" and h.warn or h.error
+      report(description .. tool.error)
     else
       local version = tool.version.value
       description = description .. tool.path .. " " .. (version or tool.version.error)
       if not version then
         h.warn(description)
+      elseif tool.optional and not version:lower():find(tool.name:gsub("_", "-"), 1, true) then
+        h.error(description .. " (unexpected executable, check the binding)")
       elseif tool.name == "fzf" and not tools.fzf_supported(version) then
         h.error(description .. " (need >= 0.36.0)")
       else
@@ -272,9 +299,9 @@ end
 function M.check()
   local cutoff = uv.hrtime() + 4600 * ms
   local path = vim.env.PATH
-  local root = context()
+  local root, project = context()
   baseline()
-  h.start("Foundation checkouts")
+  h.start("Selected plugin checkouts")
   h.info(root and "Project " .. root or "Source unavailable (host-only)")
   local ok, lock = pcall(function()
     return vim.json.decode(table.concat(vim.fn.readfile(vim.fn.stdpath("config") .. "/lazy-lock.json"), "\n"))
@@ -283,11 +310,27 @@ function M.check()
     h.error("Cannot read lazy-lock.json")
     lock = {}
   end
-  local selected, plugins = collect(root, cutoff)
+  local selected, plugins = collect(root, project, cutoff)
   for _, plugin in ipairs(plugins) do
     check_plugin(plugin, lock, selected.git)
   end
   environment(selected, path)
+  h.info("C/C++ save formatting " .. (config.options.autoformat and "enabled" or "disabled"))
+  require("azalea.treesitter").health()
+  for _, name in ipairs({ "codediff", "mason" }) do
+    if config.options.features[name] then
+      local native = require("azalea.optional.native")
+      local available, reason = native.probe(name)
+      if available and name == "codediff" then
+        available, reason = native.engine()
+      end
+      if available then
+        h.ok(name .. " prerequisites found")
+      else
+        h.warn(reason)
+      end
+    end
+  end
   base_ui()
 end
 

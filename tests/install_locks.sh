@@ -78,7 +78,7 @@ pause_install clone
 [ "$(stat -c '%u:%a' "$lock_dir")" = "$(id -u):700" ] && [ ! -L "$lock_dir" ] || fail "unsafe lock directory"
 busy_lock "$(lock_file "$config" '')"
 busy_lock "$(lock_file "$plugins" '')"
-for name in lazy.nvim mini.nvim devon.nvim which-key.nvim catppuccin flash.nvim fzf-lua oil.nvim grug-far.nvim; do
+for name in lazy.nvim mini.nvim devon.nvim which-key.nvim catppuccin flash.nvim fzf-lua oil.nvim grug-far.nvim blink.cmp vim-fugitive mason.nvim; do
   busy_lock "$(lock_file "$plugins/$name" '')"
 done
 expect 5 --install

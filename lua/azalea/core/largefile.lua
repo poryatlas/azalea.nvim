@@ -145,6 +145,15 @@ local function plain_read(cmd)
   end
   local buf = api.nvim_get_current_buf()
   vim.b[buf].azalea_plain_read = true
+  -- A hidden, already attached buffer can be reused without a FileType event.
+  for _, client in ipairs(vim.lsp.get_clients({ bufnr = buf, _uninitialized = true })) do
+    if client.name == "clangd" or client.name == "ccls" then
+      vim.lsp.buf_detach_client(buf, client.id)
+    end
+  end
+  if package.loaded.gitsigns then
+    package.loaded.gitsigns.detach(buf)
+  end
   vim.treesitter.stop(buf)
   vim.bo.syntax = "OFF"
   vim.bo.readonly = true

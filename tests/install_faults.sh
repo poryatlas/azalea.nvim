@@ -132,7 +132,7 @@ for drift in config plugin late-config late-plugin; do
 #!/bin/sh
 for arg do
     case "$drift:$arg" in
-        config:*/archive/config|plugin:*/archive/config|late-*:*/refs/10)
+        config:*/archive/config|plugin:*/archive/config|late-*:*/refs/17)
             case "${drift#late-}" in
                 config) echo >>"${AZALEA_MARKER%/*}/config/stage/lazy-lock.json" ;;
                 plugin) echo >>"${AZALEA_MARKER%/*}/data/stage/lazy/flash.nvim/lua/flash/init.lua" ;;

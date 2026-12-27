@@ -82,6 +82,50 @@ local function register_select()
   return vim.ui.select
 end
 
+local function register_progress()
+  local group = vim.api.nvim_create_augroup("AzaleaProgress", { clear = true })
+  local active = {}
+  local function finish(key)
+    active[key] = nil
+    M.notify("", nil, { key = key, done = true, clear_after_ms = 0 })
+  end
+  vim.api.nvim_create_autocmd("LspProgress", {
+    group = group,
+    pattern = { "begin", "report", "end" },
+    callback = function(ev)
+      local id, params = ev.data.client_id, ev.data.params
+      local value = params.value
+      local key = ("lsp:%d:%s:%s"):format(id, type(params.token), params.token)
+      if value.kind == "end" then
+        return finish(key)
+      end
+      active[key] = id
+      local message = value.message or value.title or "LSP"
+      if value.percentage then
+        message = ("%s %d%%"):format(message, value.percentage)
+      end
+      M.notify(message, nil, { key = key })
+    end,
+  })
+  vim.api.nvim_create_autocmd("LspDetach", {
+    group = group,
+    callback = function(ev)
+      local id = ev.data.client_id
+      vim.schedule(function()
+        local client = vim.lsp.get_client_by_id(id)
+        if client and next(client.attached_buffers) then
+          return
+        end
+        for key, owner in pairs(active) do
+          if owner == id then
+            finish(key)
+          end
+        end
+      end)
+    end,
+  })
+end
+
 function M.setup(opts)
   if M.initialized then
     return true
@@ -106,6 +150,9 @@ function M.setup(opts)
   end
   if M.register_ui_select then
     M.select_adapter = register_select()
+  end
+  if not require("azalea.config").options.features.fidget then
+    register_progress()
   end
   M.initialized = true
   return true

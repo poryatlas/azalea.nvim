@@ -6,7 +6,7 @@ assert(cache:sub(1, 1) == "/" and parent ~= root and not vim.startswith(parent, 
 assert(vim.uv.fs_mkdir(cache, 448)) -- require a new, private cache
 
 for _, plugin in ipairs(dofile("lua/azalea/plugin_manifest.lua")) do
-  if plugin.tier == "core" and plugin.release == "v0.1" then
+  if plugin.tier == "core" or plugin.tier == "tier2" then
     assert(plugin.name:match("^[%w._-]+$") and plugin.name ~= "." and plugin.name ~= "..")
     assert(plugin.repo:match("^[%w._-]+/[%w._-]+$"))
     local repo = "https://github.com/" .. plugin.repo .. ".git"

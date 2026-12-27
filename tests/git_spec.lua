@@ -1,0 +1,150 @@
+-- A real, disposable index. Keep the editor cwd outside the project.
+local api, fn = vim.api, vim.fn
+local root = vim.env.HOME .. "/Git project"
+local config = require("azalea.config").options
+-- A second, fresh editor reopens the fixture without a bare git on PATH.
+if vim.env.AZALEA_TEST_GIT then
+  assert(fn.executable("git") == 0)
+  config.toolchains.git = vim.env.AZALEA_TEST_GIT
+  vim.cmd.edit(root .. "/tracked.txt")
+  local signs = require("gitsigns")
+  assert(
+    vim.wait(5000, function()
+      return #(signs.get_hunks() or {}) == 1
+    end),
+    "No hunks using an absolute Git path"
+  )
+  assert(fn.maparg("<leader>hs", "n", false, true).callback)
+  assert(vim.g.fugitive_git_executable[1] == config.toolchains.git)
+  return
+end
+local function git(...)
+  local cmd = { "git", "-C", root, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", ... }
+  local result = vim.system(cmd, { text = true }):wait(3000)
+  assert(result.code == 0, result.stderr)
+  return result.stdout
+end
+fn.mkdir(root, "p")
+git("init", "-q")
+local file = root .. "/tracked.txt"
+local lines = {}
+for i = 1, 40 do
+  lines[i] = "line " .. i
+end
+fn.writefile(lines, file)
+fn.writefile(lines, root .. "/large.txt")
+git("add", "--", "tracked.txt", "large.txt")
+git("commit", "-qm", "test: add two files")
+local wrapper = root .. "/project git"
+fn.writefile({ "#!/bin/sh", 'echo "$*" >> "$HOME/git-calls"', 'exec git "$@"' }, wrapper)
+assert(fn.setfperm(wrapper, "rwx------") == 1)
+config.projects[root] = { toolchains = { git = wrapper } }
+lines[2], lines[36] = "first edit", "second edit"
+fn.writefile(lines, file)
+vim.cmd.edit(file)
+local signs = require("gitsigns")
+local function hunks(n)
+  return vim.wait(5000, function()
+    return #(signs.get_hunks() or {}) == n
+  end)
+end
+assert(hunks(2), "Gitsigns did not detect two changes")
+local function invoke(lhs)
+  local mapping = fn.maparg(lhs, "n", false, true)
+  assert(mapping.buffer == 1 and mapping.callback, lhs)
+  mapping.callback()
+end
+invoke("]c")
+assert(vim.wait(2000, function()
+  return fn.line(".") == 2
+end))
+invoke("<leader>hp")
+assert(vim.wait(2000, function()
+  return #api.nvim_list_wins() > 1
+end))
+for _, win in ipairs(api.nvim_list_wins()) do
+  if api.nvim_win_get_config(win).relative ~= "" then
+    api.nvim_win_close(win, true)
+  end
+end
+invoke("<leader>hs")
+assert(hunks(1), "hunk not staged")
+local staged = git("diff", "--cached")
+assert(staged:find("first edit") and not staged:find("second edit"), staged)
+assert(git("diff"):find("second edit"))
+local calls = table.concat(fn.readfile(vim.env.HOME .. "/git-calls"), "\n")
+assert(calls:find("apply") and not calls:find("blame"), calls)
+invoke("]c")
+assert(vim.wait(2000, function()
+  return fn.line(".") == 36
+end))
+invoke("<leader>hr")
+assert(vim.wait(2000, function()
+  return fn.getline(36) == "line 36"
+end))
+vim.cmd.write()
+assert(git("diff") == "" and git("diff", "--cached") == staged)
+assert(fn.maparg("<leader>hb", "n", false, true).callback)
+api.nvim_win_set_cursor(0, { 10, 0 })
+invoke("<leader>hb")
+assert(
+  vim.wait(3000, function()
+    for _, win in ipairs(api.nvim_list_wins()) do
+      if api.nvim_win_get_config(win).relative ~= "" then
+        local content = table.concat(api.nvim_buf_get_lines(api.nvim_win_get_buf(win), 0, -1, false), "\n")
+        if content:find("Fixture", 1, true) then
+          api.nvim_win_close(win, true)
+          return true
+        end
+      end
+    end
+  end),
+  "No blame for original line"
+)
+assert(table.concat(fn.readfile(vim.env.HOME .. "/git-calls"), "\n"):find("blame"))
+assert(vim.g.fugitive_git_executable[1] == wrapper)
+for _, name in ipairs({ "Git", "Gclog", "Gdiffsplit" }) do
+  assert(fn.exists(":" .. name) == 2, name)
+end
+assert(fn.FugitiveHead() == vim.trim(git("symbolic-ref", "--short", "HEAD")))
+local source = api.nvim_get_current_buf()
+vim.cmd("Gdiffsplit HEAD")
+assert(vim.wait(3000, function()
+  return #api.nvim_list_wins() == 2 and vim.wo.diff
+end))
+assert(vim.o.diffopt:find("inline:char,linematch:40", 1, true))
+-- Fugitive jumps to a revision or status buffer. Return to the actual
+-- working file before issuing the next repository command.
+local function back()
+  vim.cmd("cclose")
+  vim.cmd("silent only!")
+  vim.cmd("diffoff!")
+  vim.cmd.buffer(source)
+end
+back()
+vim.cmd("Git")
+assert(vim.bo.filetype == "fugitive")
+local status = api.nvim_buf_get_lines(0, 0, -1, false)
+assert(vim.list_contains(status, "Staged (1)") and vim.list_contains(status, "M tracked.txt"), vim.inspect(status))
+back()
+vim.cmd("Gclog")
+local history = fn.getqflist()
+assert(#history == 1 and history[1].valid == 1 and history[1].text == "test: add two files", vim.inspect(history))
+back()
+-- The earlier reset left only a staged change. Give difftool a worktree
+-- change too, then verify that the native quickfix entry points to it.
+api.nvim_buf_set_lines(source, 36, 37, false, { "working change" })
+vim.cmd.write()
+vim.cmd("Git difftool --name-status")
+local diff = fn.getqflist()
+assert(#diff == 1 and diff[1].valid == 1 and diff[1].bufnr == source and diff[1].text == "M", vim.inspect(diff))
+back()
+calls = table.concat(fn.readfile(vim.env.HOME .. "/git-calls"), "\n")
+assert(calls:find(" status ") and calls:find(" log ") and calls:find("--name-status", 1, true), calls)
+config.largefile.max_lines = 40
+vim.cmd.edit(root .. "/large.txt")
+assert(vim.b.azalea_largefile)
+vim.wait(300)
+assert(not fn.maparg("<leader>hs", "n", false, true).callback)
+assert(not require("gitsigns.cache").cache[api.nvim_get_current_buf()])
+print("PASS Git hunk navigation, preview, stage, reset, blame, status, history, diffs and large-file behavior")

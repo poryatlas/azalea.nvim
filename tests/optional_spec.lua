@@ -1,0 +1,190 @@
+-- Full opt-in profile, post-VimEnter. Never open Mason's online registry.
+local api = vim.api
+local options = require("azalea.config").options
+local plugins = require("lazy.core.config").plugins
+local path = assert(vim.env.AZALEA_TEST_PATH or vim.g.azalea_test_path)
+assert(vim.env.PATH == path)
+assert(vim.tbl_count(plugins) == 28 and not plugins["plenary.nvim"] and not plugins["nui.nvim"])
+
+-- Reuse the installed data to catch accidental activation of an unselected
+-- checkout left on disk after a profile change. Only copy shipped sources.
+local home = vim.fn.tempname()
+local target = home .. "/" .. vim.env.NVIM_APPNAME
+vim.fn.mkdir(target, "p")
+local source = vim.fn.stdpath("config")
+local copy =
+  vim.system({ "cp", "-R", source .. "/init.lua", source .. "/lazy-lock.json", source .. "/lua", target }):wait()
+assert(copy.code == 0, copy.stderr)
+local profile = target .. "/lua/azalea/local.lua"
+vim.fn.delete(profile)
+local switches = { "none" }
+for name in pairs(options.features) do
+  if name ~= "osc52_bidirectional" then
+    switches[#switches + 1] = name
+  end
+end
+assert(#switches == 17)
+for _, name in ipairs(switches) do
+  if name ~= "none" then
+    assert(vim.fn.writefile({ ("return { features = { %s = true } }"):format(name) }, profile) == 0)
+  end
+  local env = {
+    XDG_CONFIG_HOME = home,
+    AZALEA_FEATURE = name,
+    AZALEA_TEST_PATH = path,
+    VSCODE_DIFF_NO_AUTO_INSTALL = "0",
+    CODEDIFF_WATCHER_NO_AUTO_INSTALL = "0",
+  }
+  local run = 'lua dofile(vim.env.AZALEA_ROOT .. "/tests/optional_selection.lua")'
+  local child = vim.system({ vim.v.progpath, "--headless", "-i", "NONE", "-c", run }, { env = env }):wait(10000)
+  assert(child.code == 0 and child.signal == 0, name .. ": " .. child.stderr)
+end
+assert(vim.fn.delete(home, "rf") == 0)
+
+assert(MiniPairs and MiniTabline and MiniAi and MiniNotify)
+api.nvim_set_current_line("(one) x (two)")
+for key, selected in pairs({ aN = "(two)", iN = "two", aL = "(one)", iL = "one" }) do
+  for _, sequence in ipairs({ "v" .. key .. ")y", "y" .. key .. ")" }) do
+    api.nvim_win_set_cursor(0, { 1, 6 })
+    vim.cmd.normal(sequence)
+    assert(vim.fn.getreg('"') == selected, sequence)
+  end
+end
+vim.cmd.enew({ bang = true })
+for _, lhs in ipairs({ "an", "in" }) do
+  assert(vim.fn.maparg(lhs, "x", false, true).desc:find("node"), lhs)
+end
+for _, lhs in ipairs({ "a", "i", "af", "if", "ac", "ic", "aa", "ia" }) do
+  for _, mode in ipairs({ "x", "o" }) do
+    assert(vim.fn.maparg(lhs, mode) == "", lhs)
+  end
+end
+assert(not MiniNotify.config.lsp_progress.enable and MiniNotify.config.window.config.border == "none")
+local fidget = assert(package.loaded.fidget)
+assert(not fidget.notification.options.override_vim_notify)
+assert(vim.fn.exists("#AzaleaProgress#LspProgress") == 0)
+assert(vim.iter(api.nvim_get_autocmds({ event = "LspProgress" })):any(function(autocmd)
+  return autocmd.desc == "Fidget LSP progress handler"
+end))
+local ui = require("azalea.ui")
+ui.notify("Building", nil, { key = "optional:build" })
+assert(ui.status_segment():find("Building", 1, true))
+ui.notify("", nil, { key = "optional:build", done = true, clear_after_ms = 0 })
+local group = fidget.progress.options.notification_group
+assert(group({ lsp_client = { name = "clangd", id = 1 } }) ~= group({ lsp_client = { name = "clangd", id = 2 } }))
+assert(package.loaded["ts-comments"] and vim.filetype.get_option("cpp", "commentstring") == "// %s")
+local context = assert(package.loaded["treesitter-context"])
+assert(context.config.max_lines == 3 and context.enabled())
+vim.cmd("TSContext toggle")
+assert(not context.enabled())
+vim.cmd("TSContext toggle")
+
+vim.cmd.enew()
+vim.bo.filetype = "devon_prompt"
+assert(vim.b.minipairs_disable)
+vim.cmd.enew()
+assert(not package.loaded.quicker)
+vim.fn.setqflist({ { text = "test", type = "I" } })
+vim.cmd.copen()
+assert(package.loaded.quicker and not require("quicker.config").highlight.load_buffers)
+assert(not require("quicker.config").edit.enabled)
+vim.cmd.cclose()
+assert(not package.loaded["render-markdown"])
+vim.bo.filetype = "markdown"
+local markdown = assert(package.loaded["render-markdown"])
+local state = require("render-markdown.state")
+local buf = api.nvim_get_current_buf()
+local was_enabled = markdown.get(buf)
+vim.cmd("RenderMarkdown buf_toggle")
+assert(markdown.get(buf) ~= was_enabled)
+local function check_ascii(value)
+  if type(value) == "string" then
+    assert(not value:find("[\128-\255]"), value)
+  elseif type(value) == "table" then
+    for _, child in pairs(value) do
+      check_ascii(child)
+    end
+  end
+end
+for _, key in ipairs({ "heading", "bullet", "checkbox", "link", "callout", "pipe_table", "quote", "dash" }) do
+  check_ascii(state.config[key])
+end
+vim.b.azalea_largefile = true
+assert(state.ignore(buf) and not context.config.on_attach(buf))
+vim.b.azalea_largefile = nil
+vim.cmd.enew()
+vim.bo.filetype = "lua"
+assert(package.loaded.lazydev and vim.fn.exists(":LazyDev") == 2)
+vim.cmd.enew()
+vim.cmd("noautocmd setlocal filetype=cpp")
+assert(vim.fn.exists(":ClangdAST") == 2 and vim.fn.exists(":AerialToggle") == 2)
+require("lazy").load({ plugins = { "aerial.nvim", "clangd_extensions.nvim" } })
+require("aerial").sync_load()
+assert(require("aerial.config").get_filter_kind_map(api.nvim_get_current_buf()).Namespace)
+assert(vim.fn.exists(":ClangdSwitchSourceHeader") == 2)
+assert(vim.env.VSCODE_DIFF_NO_AUTO_INSTALL == "1" and vim.env.CODEDIFF_WATCHER_NO_AUTO_INSTALL == "1")
+assert(not package.loaded.mason and not package.loaded.codediff)
+local report = table.concat(dofile(vim.env.AZALEA_ROOT .. "/tests/health_report.lua")(), "\n")
+assert(not report:find("ERROR") and report:find("codediff.nvim verified", 1, true), report)
+assert(report:find("friendly-snippets verified", 1, true) and report:find("mason.nvim verified", 1, true))
+assert(not package.loaded.mason and not package.loaded.codediff)
+vim.cmd.bwipeout()
+require("lazy").load({ plugins = { "mason.nvim", "codediff.nvim" } })
+assert(vim.fn.exists(":CodeDiff") == 2 and vim.fn.exists(":Mason") == 2)
+if require("azalea.optional.native").probe("mason") then
+  assert(require("mason").has_setup and require("mason.settings").current.PATH == "skip")
+end
+assert(vim.env.PATH == path)
+assert(not package.loaded["codediff.core.diff"])
+assert(not package.loaded["codediff.core.installer.watcher"])
+local native = require("azalea.optional.native")
+if native.probe("codediff") then
+  assert(not native.engine(), "Fresh install unexpectedly acquired a native engine")
+  local notify, warning = vim.notify
+  vim.notify = function(msg)
+    warning = msg
+  end
+  vim.cmd("CodeDiff file a.txt b.txt")
+  vim.notify = notify
+  assert(warning and warning:find("CodeDiff install", 1, true))
+  assert(not package.loaded["codediff.core.diff"])
+  local blocked
+  require("codediff.core.installer.watcher").ensure(function(binary, msg)
+    blocked = not binary and msg:find("disabled")
+  end)
+  assert(blocked or vim.fn.executable("codediff-watcher") == 1 or vim.env.CODEDIFF_WATCHER_PATH)
+end
+assert(vim.fn.exists(":AzaleaLint") == 2)
+vim.cmd.enew()
+vim.bo.filetype = "sh"
+local executable = vim.env.HOME .. "/fake shellcheck"
+vim.fn.writefile({
+  "#!/bin/sh",
+  "cat >/dev/null",
+  [[echo '{"comments":[{"line":1,"column":1,"endLine":1,"endColumn":2,"level":"warning","code":42,"message":"fixture"}]}']],
+}, executable)
+assert(vim.fn.setfperm(executable, "rwx------") == 1)
+options.toolchains.shellcheck = executable
+vim.cmd.AzaleaLint()
+local ns = require("lint").get_namespace("shellcheck")
+assert(vim.wait(2000, function()
+  local diagnostic = vim.diagnostic.get(0, { namespace = ns })[1]
+  return diagnostic and diagnostic.message == "fixture"
+end))
+api.nvim_exec_autocmds("LspAttach", { buffer = 0, data = { client_id = -1 }, group = "AzaleaLint" })
+assert(#vim.diagnostic.get(0, { namespace = ns }) == 0)
+options.toolchains.shellcheck = nil
+if vim.fn.executable("shellcheck") == 1 then
+  api.nvim_buf_set_lines(0, 0, -1, false, { "#!/bin/sh", "echo $1" })
+  vim.cmd.AzaleaLint()
+  assert(
+    vim.wait(3000, function()
+      local d = vim.diagnostic.get(0, { namespace = ns })[1]
+      return d and d.message:find("Double quote", 1, true)
+    end),
+    "Real ShellCheck did not diagnose unquoted $1"
+  )
+  vim.cmd.bwipeout({ bang = true })
+end
+assert(vim.env.PATH == path)
+dofile(vim.env.AZALEA_ROOT .. "/tests/language_snippets.lua")

@@ -12,18 +12,26 @@ end
 local function unit()
   local manifest = require("azalea.plugin_manifest")
   local pins = vim.json.decode(table.concat(fn.readfile(vim.env.AZALEA_ROOT .. "/lazy-lock.json"), "\n"))
-  eq(9, #manifest)
-  eq(9, vim.tbl_count(pins))
+  eq(28, #manifest)
+  eq(28, vim.tbl_count(pins))
+  local counts, repos, flags = { core = 0, tier2 = 0 }, {}, {}
   for _, p in ipairs(manifest) do
     assert(p.name:match("^[%w._-]+$") and p.name ~= "." and p.name ~= "..")
     assert(p.repo:match("^[%w._-]+/[%w._-]+$"))
     local lock = assert(pins[p.name])
-    eq("v0.1", p.release)
-    eq("core", p.tier)
+    counts[p.tier] = counts[p.tier] + 1
+    assert(not repos[p.repo] and not p.name:match("^plenary") and not p.name:match("^nui%."))
+    repos[p.repo] = true
+    if p.tier == "tier2" then
+      eq(false, require("azalea.config").options.features[p.feature])
+      assert(not flags[p.feature])
+      flags[p.feature] = true
+    end
     eq(lock.branch, p.branch)
     assert(lock.commit:match("^[0-9a-f]+$") and #lock.commit == 40)
     pins[p.name] = nil
   end
+  eq({ core = 16, tier2 = 12 }, counts)
   local config = require("azalea.config")
   local path = fn.stdpath("config") .. "/lua/azalea/local.lua"
   local unrelated = vim.env.HOME .. "/other"
@@ -108,7 +116,7 @@ local function unit()
   eq("broken", tools.resolve("missing").status)
   eq("host_path", tools.resolve("sh").source)
   eq("missing", tools.resolve("azalea-tool-missing").status)
-  eq("not_provisioned_in_v0.1", tools.resolve("git").managed_tier)
+  eq("unprovisioned", tools.resolve("git").managed_tier)
   fn.mkdir(b .. "/child")
   assert(uv.fs_symlink(b .. "/child", a .. "/link"))
   assert(uv.fs_symlink("/bin/true", b .. "/rg"))
@@ -559,7 +567,7 @@ local function check_profile(case)
   local config = require("azalea.config")
   local opts = config.options
   eq(_G.start_path, vim.env.PATH)
-  if case == "unprovisioned" then
+  if case == "unprovisioned" or case == "missing_opt_in" then
     eq(false, vim.g.azalea_provisioned)
     assert(not package.loaded.lazy and not package.loaded.catppuccin)
     eq(1, #_G.notices)
@@ -624,12 +632,10 @@ local function check_profile(case)
     return
   elseif case == "future" then
     assert(opts.autoformat and opts.tools.octo and opts.features.mini_ai)
-    assert(not MiniAi and not MiniPairs and not MiniTabline and not MiniNotify)
+    assert(MiniAi and MiniPairs and MiniTabline and MiniNotify)
     assert(not plugins["octo.nvim"] and not plugins["mason.nvim"] and not plugins["leetcode.nvim"])
-    eq("", fn.maparg("<leader>cf", "n"))
-    for _, hook in ipairs(vim.api.nvim_get_autocmds({ event = "BufWritePre" })) do
-      assert(not (hook.group_name or ""):match("^Azalea"), vim.inspect(hook))
-    end
+    assert(fn.maparg("<leader>cf", "n", false, true).callback)
+    eq(1, #api.nvim_get_autocmds({ event = "BufWritePre", group = "AzaleaFormat" }))
     return
   else
     eq({}, config.diagnostics)
@@ -639,6 +645,10 @@ local function check_profile(case)
   end
   eq("ascii", MiniIcons.config.style)
   eq(false, opts.autoformat)
+  assert(not MiniAi and not MiniPairs and not MiniTabline and not MiniNotify)
+  for _, hook in ipairs(api.nvim_get_autocmds({ event = "BufWritePre" })) do
+    assert(hook.group_name ~= "AzaleaFormat")
+  end
   eq(17, vim.tbl_count(opts.features))
   eq(3, vim.tbl_count(opts.tools))
   for _, switches in ipairs({ opts.features, opts.tools }) do
@@ -676,10 +686,11 @@ local function profiles()
   )
   run(
     "future",
-    [[return {autoformat=true,features={mini_ai=true,mini_pairs=true,mini_tabline=true,mini_notify=true,mason=true},tools={octo=true,leetcode=true,lazygit=true}}]],
+    [[return {autoformat=true,features={mini_ai=true,mini_pairs=true,mini_tabline=true,mini_notify=true},tools={octo=true,leetcode=true,lazygit=true}}]],
     true
   )
   run("unprovisioned", nil, true)
+  run("missing_opt_in", "return {features={mason=true}}", true)
 end
 
 if vim.env.AZALEA_SCENARIO then

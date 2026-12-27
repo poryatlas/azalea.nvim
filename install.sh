@@ -120,7 +120,7 @@ parse_paths() {
     }
     NF!=2 || $1!=++m || seen[$2]++ || $2!~/^\/.+/ {exit 1}
     { print $2 }
-    END { if(headers!=2 || n!=10) exit 1 }
+    END { if(headers!=2 || (n!=10 && (n<17 || n>29))) exit 1 }
   ' "$backup/manifest.tsv" "$backup/parents.tsv") || conflict "Invalid backup records"
   decode "$(printf '%s\n' "$paths" | head -1)"
   config=$decoded
@@ -164,25 +164,30 @@ phase_a() {
 local src = arg[1]
 local manifest = dofile(src .. "/lua/azalea/plugin_manifest.lua")
 local lock = vim.json.decode(table.concat(vim.fn.readfile(src .. "/lazy-lock.json"), "\n"))
-local seen, count = {}, 0
+local seen, repos, features = {}, {}, {}
+local core, optional = 0, 0
 for _, p in ipairs(manifest) do
   local name = p.name
   assert(name:match("^[%w._-]+$") and name ~= "." and name ~= ".." and not seen[name], "Invalid plugin " .. name)
   seen[name] = true
-  if p.tier == "core" and p.release == "v0.1" then
-    assert(p.repo:match("^[%w._-]+/[%w._-]+$") and not p.repo:find("%.%."))
-    local pin = assert(lock[name], "Missing lock for " .. name)
-    assert((p.branch == "main" or p.branch == "master") and pin.branch == p.branch, name)
-    assert(pin.commit:match("^[a-f0-9]+$") and #pin.commit == 40, name)
-    io.write(name, "\t", p.repo, "\t", pin.commit, "\n")
-    count = count + 1
+  assert(p.repo:match("^[%w._-]+/[%w._-]+$") and not p.repo:find("%.%.") and not repos[p.repo], name)
+  repos[p.repo] = true
+  if p.tier == "core" then
+    core = core + 1
+  else
+    assert(p.tier == "tier2" and p.feature:match("^[a-z_]+$") and not features[p.feature], name)
+    features[p.feature], optional = true, optional + 1
   end
+  local pin = assert(lock[name], "Missing lock for " .. name)
+  assert((p.branch == "main" or p.branch == "master") and pin.branch == p.branch, name)
+  assert(pin.commit:match("^[a-f0-9]+$") and #pin.commit == 40, name)
+  io.write(name, "\t", p.repo, "\t", pin.commit, "\n")
 end
-assert(count == 9, "Expected nine foundation components")
+assert(core == 16 and optional == 12, "Expected 16 Core and 12 Tier-2 components")
 LUA
   editor --headless -u NONE -i NONE --noplugin -l "$work/read.lua" "$source" >"$work/pins" ||
     die 3 "Invalid manifest or lazy-lock.json in $source"
-  [ "$(wc -l <"$work/pins")" -eq 9 ] || die 3 "Incomplete manifest"
+  [ "$(wc -l <"$work/pins")" -eq 28 ] || die 3 "Incomplete manifest"
   sha256sum --status -c "$work/metadata" || die 3 "Source changed while reading pins"
 }
 
@@ -339,7 +344,19 @@ profile_check() {
   fi
   cat >"$work/tools.lua" <<'LUA'
 vim.opt.rtp:prepend(arg[1])
-require("azalea.config").load({ config_root = arg[2] })
+local config = require("azalea.config")
+config.load({ config_root = arg[2] })
+-- The installer has locked all candidate destinations before reading the
+-- profile. Only selected rows are fetched, inventoried and published.
+local pins = vim.fn.readfile(arg[3])
+local selected = {}
+for i, p in ipairs(require("azalea.plugin_manifest")) do
+  assert(pins[i]:match("^[^\t]+") == p.name)
+  if require("azalea.lazy").selected(p) then
+    selected[#selected + 1] = pins[i]
+  end
+end
+assert(vim.fn.writefile(selected, arg[3]) == 0)
 local tools = require("azalea.core.toolchains")
 local failures = {}
 for _, name in ipairs({ "fzf", "rg", "fd" }) do
@@ -356,9 +373,16 @@ for _, name in ipairs({ "fzf", "rg", "fd" }) do
     end
   end
 end
+for _, tool in ipairs({ tools.cpp(), tools.resolve("clang_format") }) do
+  if tool.status == "ok" then
+    io.write(tool.name, " (", tool.source, ") ", tool.path, "\n")
+  else
+    io.write("Optional C/C++ support: ", tool.error, "\n")
+  end
+end
 assert(#failures == 0, table.concat(failures, "\n"))
 LUA
-  editor --headless -u NONE -i NONE --noplugin -l "$work/tools.lua" "$source" "$work/profile" ||
+  editor --headless -u NONE -i NONE --noplugin -l "$work/tools.lua" "$source" "$work/profile" "$work/pins" ||
     die 2 "Check host toolchains for fzf, rg and fd"
   echo "Project overrides apply per project inside Neovim."
 }
@@ -451,6 +475,7 @@ vim.api.nvim_create_autocmd("VimEnter", {
           end
           assert(require("azalea.ui").initialized, "Devon failed to initialize")
         end
+        require("azalea.lazy").verify(vim.env.AZALEA_PINS, vim.env.AZALEA_PASS)
         assert(vim.v.errmsg == "", vim.v.errmsg)
         assert(vim.fn.writefile({ "ok" }, vim.env.AZALEA_MARKER) == 0)
       end, debug.traceback)
@@ -463,7 +488,7 @@ vim.api.nvim_create_autocmd("VimEnter", {
   end,
 })
 LUA
-  export AZALEA_VERIFY="$work/verify.lua" AZALEA_PASS="$1" AZALEA_MARKER="$work/$1.ok"
+  export AZALEA_PINS="$work/pins" AZALEA_VERIFY="$work/verify.lua" AZALEA_PASS="$1" AZALEA_MARKER="$work/$1.ok"
   editor --headless -i NONE -c 'lua dofile(vim.env.AZALEA_VERIFY)' >"$work/boot" 2>&1 &&
     [ -f "$AZALEA_MARKER" ] && { [ "$1" = exact ] || [ ! -s "$work/boot" ]; } ||
     {
@@ -472,7 +497,7 @@ LUA
     }
   verify_plugins "$1"
   matches "$target" config "$work/runtime.before" || die 3 "Staged runtime changed during $1 verification"
-  echo "Verified nine pinned checkouts ($1 profile)."
+  echo "Verified $(wc -l <"$work/pins") pinned checkouts ($1 profile)."
 }
 provision() {
   snapshot
@@ -994,7 +1019,7 @@ validate_backup() {
   work="$work" awk -F '\t' -v h="$header" '
     FNR==1 {if($0!=h) exit 1; next}
     FILENAME==ARGV[1] {
-      order[$3]=$1; role[$3]=$2; name=$3; sub(/^.*\//,"",name)
+      expected++; order[$3]=$1; role[$3]=$2; name=$3; sub(/^.*\//,"",name)
       if($4=="symlink" || $4=="absent") {
         if(($4=="symlink")!=($5!="") || $6!="" || $7!="-") exit 1
       } else if(($4!="dir" && $4!="file") || $5!="" || $6!=($2=="config"?"config":"lazy/" name) ||
@@ -1009,7 +1034,7 @@ validate_backup() {
       if($4==".") {roots++; if($5!=($3=="symlink"?"symlink":"dir")) exit 1}
       print $4 FS $5 FS $6 > (ENVIRON["work"] "/pub." order[$2])
     }
-    END{if(roots!=10) exit 1}' "$backup/manifest.tsv" "$backup/published.tsv" ||
+    END{if(roots!=expected) exit 1}' "$backup/manifest.tsv" "$backup/published.tsv" ||
     conflict "Invalid inventory"
   rows >"$work/rows"
   while IFS="$tab" read -r order role encoded prior raw archive expected; do

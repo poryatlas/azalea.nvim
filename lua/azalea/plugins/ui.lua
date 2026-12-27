@@ -14,7 +14,10 @@ return {
         local mode, hl = line.section_mode({ trunc_width = 100 })
         return line.combine_groups({
           { hl = hl, strings = { mode } },
-          { hl = "MiniStatuslineDevinfo", strings = { line.section_diagnostics({ trunc_width = 80 }) } },
+          {
+            hl = "MiniStatuslineDevinfo",
+            strings = { line.section_diagnostics({ trunc_width = 80 }), line.section_lsp({ trunc_width = 75 }) },
+          },
           "%<",
           { hl = "MiniStatuslineFilename", strings = { line.section_filename({ trunc_width = 120 }) } },
           "%=",
@@ -42,6 +45,7 @@ return {
         },
       })
       vim.keymap.set("n", "gsn", surround.update_n_lines, { desc = "Set surround search range" })
+      require("azalea.optional.mini").setup()
     end,
   }),
   spec("devon.nvim", { lazy = false }),

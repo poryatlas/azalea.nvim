@@ -88,6 +88,20 @@ local function progress()
   ui.notify("once", vim.log.levels.WARN)
   vim.notify = sink
   assert(vim.deep_equal(notices, { { "once", vim.log.levels.WARN } }) and ui.status() == "")
+  local function progress_event(id, kind)
+    api.nvim_exec_autocmds("LspProgress", {
+      pattern = kind,
+      group = "AzaleaProgress",
+      data = { client_id = id, params = { token = 1, value = { kind = kind, title = "Indexing", percentage = 30 } } },
+    })
+  end
+  progress_event(1, "begin")
+  progress_event(2, "begin")
+  assert(ui.status_segment():find("Indexing 30%%", 1, true) and #devon.status_items() == 2)
+  progress_event(1, "end")
+  assert(#devon.status_items() == 1)
+  progress_event(2, "end")
+  assert(ui.status() == "")
   ui.notify("Building", nil, { key = "azalea:build" })
   ui.notify(
     "50% done",
