@@ -145,7 +145,7 @@ editor() {
   NVIM_LOG_FILE=/dev/null XDG_CONFIG_HOME="$work/config" XDG_DATA_HOME="$work/data" \
     XDG_CONFIG_DIRS="$work/config-dirs" XDG_DATA_DIRS="$work/data-dirs" \
     XDG_STATE_HOME="$work/state" XDG_CACHE_HOME="$work/cache" XDG_RUNTIME_DIR="$runtime_dir" \
-    NVIM_APPNAME=stage "$nvim" "$@" 9<"$work/run"
+    "$nvim" "$@" 9<"$work/run"
 }
 phase_a() {
   mkdir "$work/run"
@@ -242,7 +242,7 @@ acquire() {
   # Give the locked process the same definitions, without a public lock-bypass option.
   awk '/^# Entry point$/ {exit} {print}' "$self" >"$work/install.sh"
   printf '%s\n' 'locked' >>"$work/install.sh"
-  export config plugins state cache source locks work backups backup mode id git nvim mirrors temp symlink paths
+  export app config plugins state cache source locks work backups backup mode id git nvim mirrors temp symlink paths
   rc=0
   "$@" || rc=$?
   [ "$rc" != 5 ] || die 5 "Destination busy: $config or $plugins. Retry later."
@@ -384,7 +384,13 @@ assert(#failures == 0, table.concat(failures, "\n"))
 LUA
   editor --headless -u NONE -i NONE --noplugin -l "$work/tools.lua" "$source" "$work/profile" "$work/pins" ||
     die 2 "Check host toolchains for fzf, rg and fd"
+  pin_count=$(wc -l <"$work/pins")
+  [ "$pin_count" -ge 16 ] && [ "$pin_count" -le 28 ] || die 3 "Invalid plugin selection"
+  pin_digest=$(digest <"$work/pins") || die 3 "Cannot record plugin selection"
   echo "Project overrides apply per project inside Neovim."
+}
+check_selection() {
+  [ "$pin_digest" = "$(digest <"$work/pins")" ] || die "$1" "Staged plugin selection changed"
 }
 snapshot() {
   sha256sum --status -c "$work/metadata" || die 3 "Manifest or lock changed"
@@ -408,6 +414,7 @@ snapshot() {
 }
 stable() {
   code=$1
+  check_selection "$code"
   rm -rf -- "$work/recheck"
   runtime_copy "$work/recheck" || die "$code" "Cannot read $source"
   inventory "$work/recheck" >"$work/source.now" || die "$code" "Cannot inspect source"
@@ -424,7 +431,7 @@ stable() {
   fi
 }
 fetch_pins() {
-  stage=$work/data/stage/lazy
+  stage=$work/data/$app/lazy
   mkdir -p "$stage"
   while read -r name repo sha; do
     url=https://github.com/$repo.git
@@ -443,6 +450,7 @@ fetch_pins() {
   done <"$work/pins"
 }
 verify_plugins() {
+  check_selection 3
   while read -r name repo sha; do
     got=$("$git" -C "$stage/$name" rev-parse HEAD) || die 3 "Cannot read $name HEAD"
     [ "$got" = "$sha" ] || die 3 "$name expected $sha, got $got"
@@ -462,9 +470,21 @@ verify_stage() {
   if [ "$1" = clean ]; then verify_plugins checkout; else verify_plugins exact; fi
   inventory "$target" >"$work/runtime.before" || die 3 "Cannot inspect staged runtime"
   cat >"$work/verify.lua" <<'LUA'
+-- Capture lazy.nvim's scheduled setup errors, including when an optional
+-- notification renderer takes over during startup. Profile warnings are OK.
+local failure
+local notify = vim.notify
+local function capture(message, level, opts)
+  if level == vim.log.levels.ERROR then
+    failure = failure or tostring(message)
+  end
+  return notify(message, level, opts)
+end
+vim.notify = capture
 vim.api.nvim_create_autocmd("VimEnter", {
   once = true,
   callback = function()
+    vim.notify = capture
     vim.schedule(function()
       local ok, err = xpcall(function()
         assert(vim.v.vim_did_enter == 1 and vim.g.azalea_provisioned == true, "Unprovisioned startup")
@@ -476,20 +496,26 @@ vim.api.nvim_create_autocmd("VimEnter", {
           assert(require("azalea.ui").initialized, "Devon failed to initialize")
         end
         require("azalea.lazy").verify(vim.env.AZALEA_PINS, vim.env.AZALEA_PASS)
-        assert(vim.v.errmsg == "", vim.v.errmsg)
-        assert(vim.fn.writefile({ "ok" }, vim.env.AZALEA_MARKER) == 0)
       end, debug.traceback)
-      if not ok then
-        io.stderr:write(tostring(err), "\n")
-        vim.cmd("cquit 1")
-      end
-      vim.cmd("qa!")
+      -- Requiring a module can enqueue an error even when require succeeds.
+      vim.schedule(function()
+        if not ok or failure or vim.v.errmsg ~= "" then
+          io.stderr:write(tostring(err or failure or vim.v.errmsg), "\n")
+          vim.cmd("cquit 1")
+          return
+        end
+        if vim.fn.writefile({ "ok" }, vim.env.AZALEA_MARKER) ~= 0 then
+          vim.cmd("cquit 1")
+          return
+        end
+        vim.cmd("qa!")
+      end)
     end)
   end,
 })
 LUA
   export AZALEA_PINS="$work/pins" AZALEA_VERIFY="$work/verify.lua" AZALEA_PASS="$1" AZALEA_MARKER="$work/$1.ok"
-  editor --headless -i NONE -c 'lua dofile(vim.env.AZALEA_VERIFY)' >"$work/boot" 2>&1 &&
+  editor --headless -i NONE --cmd 'lua dofile(vim.env.AZALEA_VERIFY)' >"$work/boot" 2>&1 &&
     [ -f "$AZALEA_MARKER" ] && { [ "$1" = exact ] || [ ! -s "$work/boot" ]; } ||
     {
       cat "$work/boot" >&2
@@ -502,8 +528,8 @@ LUA
 provision() {
   snapshot
   fetch_pins
-  target=$work/config/stage
-  mkdir -p "$work/config"
+  target=$work/config/$app
+  mkdir -p "${target%/*}"
   cp -a -- "$work/runtime" "$target"
   rm -f -- "$target/$profile"
   verify_stage clean
@@ -816,6 +842,8 @@ load_row() {
 # archived. Check the complete set before both readiness and publication.
 check_replacements() {
   stable 4
+  # The manifest has one header and one configuration row before the plugins.
+  [ "$(wc -l <"$backup/manifest.tsv")" -eq "$((pin_count + 2))" ] || conflict "Incomplete backup manifest"
   matches "$target" config "$work/runtime.before" || conflict "Staged config changed: $target"
   while read -r name repo sha; do
     matches "$stage/$name" plugin "$work/checkout.$name" || conflict "Staged plugin changed: $name"
