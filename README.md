@@ -7,6 +7,7 @@
 </p>
 <p align="center">
   <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a><br>
+  <a href="#readme-installation">Installation and restore</a><br>
   <a href="docs/PRD.md">Product requirements</a> · <a href="docs/ROADMAP.md">Roadmap</a> · <a href="CONTRIBUTING.md">Contributing</a> · <a href="LICENSE">MIT License</a>
 </p>
 
@@ -25,6 +26,8 @@
 
 Use Neovim `>= 0.12.0`, Git `>= 2.17`, `flock`, GNU coreutils, `find`, `awk`, `rg`, `fd`, and `fzf >= 0.36.0`. Run these commands outside your Neovim configuration and plugin directories. The separate app name `azalea-v02` keeps your default `nvim` configuration and the [`v0.1.0` installation](docs/V0.1_RELEASE.md#release-record) under `azalea` intact. Installation fetches plugins from GitHub by default. For offline installation, supply [local mirrors](CONTRIBUTING.md#contributing-verification).
 
+To upgrade a copy installation in place, close the old instance and substitute its app name for `azalea-v02` throughout. The installer backs up the configuration and plugins it replaces. Keep the printed restore command. See [upgrade and rollback](docs/V0.2_RELEASE.md#upgrade) for details.
+
 ```sh
 git clone --branch v0.2.0 --single-branch https://github.com/poryatlas/azalea.nvim.git azalea.nvim-v0.2.0 &&
   cd ./azalea.nvim-v0.2.0 &&
@@ -34,9 +37,7 @@ git clone --branch v0.2.0 --single-branch https://github.com/poryatlas/azalea.nv
   nvim .
 ```
 
-In a new terminal, run `NVIM_APPNAME=azalea-v02 nvim .`. Run `:checkhealth azalea` inside Neovim. Press `<Space>?` for key mappings, `<Space>ff` to find files, or `<Space>fg` to search text.
-
-To upgrade a copy installation in place, close the old instance and substitute its app name for `azalea-v02` throughout. Keep the printed restore command. See [upgrade and rollback](docs/V0.2_RELEASE.md#upgrade) for details.
+Neovim opens the checkout in Oil. In a new terminal, run `NVIM_APPNAME=azalea-v02 nvim .` to browse the current directory. Run `:checkhealth azalea` inside Neovim. Press `<Space>?` for key mappings, `<Space>ff` to find files, or `<Space>fg` to search text.
 
 | Invocation | Behavior |
 | --- | --- |
