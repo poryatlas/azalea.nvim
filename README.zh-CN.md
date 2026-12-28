@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/icon.png" width="72" height="72" alt="呆呆兽之井">
+  <img src="assets/icon.png" width="72" height="72" alt="桧皮镇的呆呆兽之井，呆呆兽在斜梯旁探出井沿">
 </p>
 <h1 align="center">Azalea.nvim</h1>
 <p align="center">
@@ -145,4 +145,6 @@ git config --local core.hooksPath .githooks
 
 ## 许可证
 
-[MIT 许可证](LICENSE)。Copyright 2026 Pory Atlas。
+代码采用 [MIT 许可证](LICENSE)。Copyright 2026 Pory Atlas。
+
+图标选用 Pory Atlas 的[呆呆兽之井标准稿（SVG）](https://github.com/poryatlas/poryatlas/blob/faef3e520bc75c57fa13937e981eac817a015389/assets/azalea.svg)，因为在 72 px 下仍能清楚分辨井沿和斜梯。原稿直接导出为 1024 × 1024 PNG，未改绘。这是[宝可梦同人作品](https://github.com/poryatlas/poryatlas/blob/faef3e520bc75c57fa13937e981eac817a015389/docs/ARTWORK.md)，不代表获得官方授权。MIT 许可证不涵盖第三方角色。

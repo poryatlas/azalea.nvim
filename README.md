@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/icon.png" width="72" height="72" alt="Slowpoke Well">
+  <img src="assets/icon.png" width="72" height="72" alt="Slowpoke peeks over the rim of Slowpoke Well beside a slanted ladder">
 </p>
 <h1 align="center">Azalea.nvim</h1>
 <p align="center">
@@ -145,4 +145,6 @@ git config --local core.hooksPath .githooks
 
 ## License
 
-[MIT License](LICENSE). Copyright 2026 Pory Atlas.
+The code is licensed under the [MIT License](LICENSE). Copyright 2026 Pory Atlas.
+
+We chose the [standard Slowpoke Well SVG](https://github.com/poryatlas/poryatlas/blob/faef3e520bc75c57fa13937e981eac817a015389/assets/azalea.svg) by Pory Atlas because the well rim and slanted ladder remain distinct at 72 px. We exported it as a 1024 × 1024 PNG without altering the design. This icon is [Pokémon fan art](https://github.com/poryatlas/poryatlas/blob/faef3e520bc75c57fa13937e981eac817a015389/docs/ARTWORK.md). No official authorization is implied, and the MIT License does not cover third-party characters.
