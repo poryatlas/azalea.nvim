@@ -1,7 +1,9 @@
 <p align="center">
-  <img src="assets/icon.png" width="72" height="72" alt="桧皮镇的呆呆兽之井，呆呆兽在斜梯旁探出井沿">
+  <img src="assets/banner.png" width="100%" alt="Azalea.nvim，杜鹃花下的呆呆兽从石井里探出头来">
 </p>
-<h1 align="center">Azalea.nvim</h1>
+<h1 align="center">
+  <img src="assets/icon.png" width="72" height="72" align="middle" alt="呆呆兽之井和井边的斜梯">&nbsp;Azalea.nvim
+</h1>
 <p align="center">
   <strong>原生优先的 Neovim 配置，适合通过 SSH 进行纯键盘编辑。</strong>
 </p>
@@ -11,7 +13,7 @@
   <a href="docs/PRD.zh-CN.md">产品需求</a> · <a href="docs/ROADMAP.zh-CN.md">路线图</a> · <a href="CONTRIBUTING.zh-CN.md">贡献指南</a> · <a href="LICENSE">MIT 许可证</a>
 </p>
 
-`poryatlas/azalea.nvim` 得名于城都地区的桧皮镇（Azalea Town），图标为呆呆兽之井。Azalea.nvim [`v0.2.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.2.0) 面向 Linux x86-64，新增 C/C++ 智能编辑、Git 工作流和可选插件。详见[发布说明与验收结果](docs/V0.2_RELEASE.zh-CN.md)。
+`poryatlas/azalea.nvim` 得名于城都地区的桧皮镇（Azalea Town），横幅和图标都描绘了镇上的呆呆兽之井。Azalea.nvim [`v0.2.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.2.0) 面向 Linux x86-64，新增 C/C++ 智能编辑、Git 工作流和可选插件。详见[发布说明与验收结果](docs/V0.2_RELEASE.zh-CN.md)。
 
 <a name="readme-design"></a>
 
@@ -148,4 +150,6 @@ git config --local core.hooksPath .githooks
 
 代码采用 [MIT 许可证](LICENSE)。Copyright 2026 Pory Atlas。
 
-图标选用 Pory Atlas 的[呆呆兽之井标准稿（SVG）](https://github.com/poryatlas/poryatlas/blob/faef3e520bc75c57fa13937e981eac817a015389/assets/azalea.svg)，因为在 72 px 下仍能清楚分辨井沿和斜梯。原稿直接导出为 1024 × 1024 PNG，未改绘。这是[宝可梦同人作品](https://github.com/poryatlas/poryatlas/blob/faef3e520bc75c57fa13937e981eac817a015389/docs/ARTWORK.md)，不代表获得官方授权。MIT 许可证不涵盖第三方角色。
+横幅沿用 Pory Atlas 的 [Azalea.nvim 原图](https://github.com/poryatlas/poryatlas/blob/fd65c8c0832ef86fd9b7f7397616969817ee696d/assets/banners/azalea.png)（2172 × 724 PNG）。图标选用[呆呆兽之井标准稿（SVG）](https://github.com/poryatlas/poryatlas/blob/faef3e520bc75c57fa13937e981eac817a015389/assets/azalea.svg)，因为在 72 px 下仍能清楚分辨井沿和斜梯。原稿直接导出为 1024 × 1024 PNG，未改绘。
+
+两幅图都是 [Pory Atlas 的宝可梦同人作品](https://github.com/poryatlas/poryatlas/blob/fd65c8c0832ef86fd9b7f7397616969817ee696d/docs/ARTWORK.zh-CN.md#素材记录)，不代表获得官方授权。MIT 许可证不涵盖第三方角色。

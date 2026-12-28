@@ -1,7 +1,9 @@
 <p align="center">
-  <img src="assets/icon.png" width="72" height="72" alt="Slowpoke peeks over the rim of Slowpoke Well beside a slanted ladder">
+  <img src="assets/banner.png" width="100%" alt="Azalea.nvim – Slowpoke peeks out of a stone well beneath flowering azaleas">
 </p>
-<h1 align="center">Azalea.nvim</h1>
+<h1 align="center">
+  <img src="assets/icon.png" width="72" height="72" align="middle" alt="Slowpoke Well and its slanted ladder">&nbsp;Azalea.nvim
+</h1>
 <p align="center">
   <strong>A native-first Neovim configuration for keyboard-driven editing over SSH.</strong>
 </p>
@@ -11,7 +13,7 @@
   <a href="docs/PRD.md">Product requirements</a> · <a href="docs/ROADMAP.md">Roadmap</a> · <a href="CONTRIBUTING.md">Contributing</a> · <a href="LICENSE">MIT License</a>
 </p>
 
-`poryatlas/azalea.nvim` takes its name from Azalea Town in Johto. The icon depicts Slowpoke Well. Azalea.nvim [`v0.2.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.2.0) adds C/C++ intelligence, Git workflows and optional plugins for Linux x86-64. See the [release notes and test results](docs/V0.2_RELEASE.md).
+`poryatlas/azalea.nvim` takes its name from Azalea Town in Johto. The banner and icon depict Slowpoke Well. Azalea.nvim [`v0.2.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.2.0) adds C/C++ intelligence, Git workflows and optional plugins for Linux x86-64. See the [release notes and test results](docs/V0.2_RELEASE.md).
 
 <a name="readme-design"></a>
 
@@ -148,4 +150,6 @@ git config --local core.hooksPath .githooks
 
 The code is licensed under the [MIT License](LICENSE). Copyright 2026 Pory Atlas.
 
-We chose the [standard Slowpoke Well SVG](https://github.com/poryatlas/poryatlas/blob/faef3e520bc75c57fa13937e981eac817a015389/assets/azalea.svg) by Pory Atlas because the well rim and slanted ladder remain distinct at 72 px. We exported it as a 1024 × 1024 PNG without altering the design. This icon is [Pokémon fan art](https://github.com/poryatlas/poryatlas/blob/faef3e520bc75c57fa13937e981eac817a015389/docs/ARTWORK.md). No official authorization is implied, and the MIT License does not cover third-party characters.
+We use the original [Azalea.nvim banner](https://github.com/poryatlas/poryatlas/blob/fd65c8c0832ef86fd9b7f7397616969817ee696d/assets/banners/azalea.png) by Pory Atlas (2172 × 724 PNG). For the icon, we chose the [standard Slowpoke Well SVG](https://github.com/poryatlas/poryatlas/blob/faef3e520bc75c57fa13937e981eac817a015389/assets/azalea.svg) because the well rim and slanted ladder remain distinct at 72 px. We exported it as a 1024 × 1024 PNG without altering the design.
+
+Both images are [Pokémon fan art by Pory Atlas](https://github.com/poryatlas/poryatlas/blob/fd65c8c0832ef86fd9b7f7397616969817ee696d/docs/ARTWORK.md#credits). No official authorization is implied, and the MIT License does not cover third-party characters.
