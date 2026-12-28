@@ -1,32 +1,16 @@
+<h1 align="center" id="azaleanvim"><img src="assets/banner.webp" width="100%" alt="Azalea.nvim — 杜鹃花下，呆呆兽从石井里探出头来"></h1>
 <p align="center">
-  <img src="assets/banner.png" width="100%" alt="Azalea.nvim，杜鹃花下的呆呆兽从石井里探出头来">
-</p>
-<h1 align="center">
-  <img src="assets/icon.png" width="72" height="72" align="middle" alt="呆呆兽之井和井边的斜梯">&nbsp;Azalea.nvim
-</h1>
-<p align="center">
-  <strong>原生优先的 Neovim 配置，适合通过 SSH 进行纯键盘编辑。</strong>
+  Azalea.nvim 让你在 SSH 会话中用 Neovim 跳转代码、查看 Git 变更。
 </p>
 <p align="center">
-  <a href="README.md">English</a> · <strong>简体中文</strong><br>
-  <a href="#readme-installation">安装与恢复</a><br>
-  <a href="docs/PRD.zh-CN.md">产品需求</a> · <a href="docs/ROADMAP.zh-CN.md">路线图</a> · <a href="CONTRIBUTING.zh-CN.md">贡献指南</a> · <a href="LICENSE">MIT 许可证</a>
+  <strong><a href="#readme-installation">安装</a></strong> · <a href="README.md">English</a> · 简体中文
 </p>
-
-`poryatlas/azalea.nvim` 得名于城都地区的桧皮镇（Azalea Town），横幅和图标都描绘了镇上的呆呆兽之井。Azalea.nvim [`v0.2.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.2.0) 面向 Linux x86-64，新增 C/C++ 智能编辑、Git 工作流和可选插件。详见[发布说明与验收结果](docs/V0.2_RELEASE.zh-CN.md)。
-
-<a name="readme-design"></a>
-
-## 项目设计
-
-1. **`v0.2` 编辑器。** 基于 Neovim 0.12+ 和独立的 `folke/lazy.nvim`，不继承第三方发行套件。默认采用 `mouse = ""`、SSH 下仅复制的 OSC 52 和 `autoformat = false`，支持大文件阅读。工具绑定保留全局 `PATH`，`:checkhealth azalea` 在限定时间内检查依赖，不启动守护进程。
-2. **语言和工具。** 当前支持 C/C++ 智能编辑、Git 工作流和全部 Tier-2 可选功能。`v0.3` 计划通过可选的 `tools.*` 目录和 `install.sh --tools <id>` 管理外部工具。凭据和领域逻辑由工具负责。
 
 <a name="readme-installation"></a>
 
 ## 安装与恢复
 
-请准备 Neovim `>= 0.12.0`、Git `>= 2.17`、`flock`、GNU coreutils、`find`、`awk`、`rg`、`fd` 和 `fzf >= 0.36.0`。在 Neovim 配置和插件目录之外运行以下命令。示例使用独立的应用名 `azalea-v02`，保留默认的 `nvim` 配置和用 `azalea` 安装的 [`v0.1.0`](docs/V0.1_RELEASE.zh-CN.md#release-record)。安装时默认从 GitHub 获取插件，离线安装可指定[本地镜像](CONTRIBUTING.zh-CN.md#contributing-verification)。
+在 Linux x86-64 上，请准备 Neovim `>= 0.12.0`、Git `>= 2.17`、`flock`、GNU coreutils、`find`、`awk`、`rg`、`fd` 和 `fzf >= 0.36.0`。在 Neovim 配置和插件目录之外运行以下命令。示例使用独立的应用名 `azalea-v02`，保留默认的 `nvim` 配置和用 `azalea` 安装的 [`v0.1.0`](docs/V0.1_RELEASE.zh-CN.md#release-record)。安装时默认从 GitHub 获取插件，离线安装可指定[本地镜像](CONTRIBUTING.zh-CN.md#contributing-verification)。
 
 如需原地升级复制安装的旧版，请先关闭旧版实例，将下方命令中的 `azalea-v02` 统一替换为原应用名。安装脚本会备份即将替换的配置和插件。请保留安装时打印的恢复命令，详见[升级与回退](docs/V0.2_RELEASE.zh-CN.md#upgrade)。
 
@@ -49,6 +33,15 @@ Neovim 会用 Oil 打开刚克隆的仓库目录。在新终端中运行 `NVIM_A
 | `sh install.sh --restore <id>` | 使用安装结束时打印的恢复命令，在相同的备份根目录下按 ID 恢复配置和插件。 |
 
 `v0.2` 安装脚本按只读的 `lazy-lock.json` 在暂存区验证 16 个 Core 仓库和已选 Tier-2 仓库的 `HEAD` SHA 和可加载性，再将受影响的 XDG 配置和插件目录备份到仓库之外，默认位于 `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`。安装和恢复均保留现有状态与缓存。日常启动不联网（`install.missing = false`、`checker.enabled = false`）。安装或更新期间严禁执行 `nvim --headless "+Lazy! sync" +qa`。见[安装脚本约定](docs/PRD.zh-CN.md#installer-contract)。
+
+<a name="readme-design"></a>
+
+## 项目设计
+
+Azalea.nvim [`v0.2.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.2.0) 面向 Linux x86-64，新增 C/C++ 智能编辑、Git 工作流和可选插件。详见[发布说明与验收结果](docs/V0.2_RELEASE.zh-CN.md)。
+
+1. **`v0.2` 编辑器。** 基于 Neovim 0.12+ 和独立的 `folke/lazy.nvim`，不继承第三方发行套件。默认采用 `mouse = ""`、SSH 下仅复制的 OSC 52 和 `autoformat = false`，支持大文件阅读。工具绑定保留全局 `PATH`，`:checkhealth azalea` 在限定时间内检查依赖，不启动守护进程。
+2. **语言和工具。** 当前支持 C/C++ 智能编辑、Git 工作流和全部 Tier-2 可选功能。`v0.3` 计划通过可选的 `tools.*` 目录和 `install.sh --tools <id>` 管理外部工具。凭据和领域逻辑由工具负责。
 
 <a name="readme-platforms"></a>
 
@@ -150,6 +143,10 @@ git config --local core.hooksPath .githooks
 
 代码采用 [MIT 许可证](LICENSE)。Copyright 2026 Pory Atlas。
 
-横幅沿用 Pory Atlas 的 [Azalea.nvim 原图](https://github.com/poryatlas/poryatlas/blob/fd65c8c0832ef86fd9b7f7397616969817ee696d/assets/banners/azalea.png)（2172 × 724 PNG）。图标选用[呆呆兽之井标准稿（SVG）](https://github.com/poryatlas/poryatlas/blob/faef3e520bc75c57fa13937e981eac817a015389/assets/azalea.svg)，因为在 72 px 下仍能清楚分辨井沿和斜梯。原稿直接导出为 1024 × 1024 PNG，未改绘。
+<img src="assets/icon.png" width="48" height="48" align="left" alt="呆呆兽之井和井边的斜梯">
+
+`poryatlas/azalea.nvim` 得名于城都地区的桧皮镇（Azalea Town）。横幅和图标都描绘了镇上的呆呆兽之井。
+
+横幅由 [Pory Atlas 的 PNG 原图](https://github.com/poryatlas/poryatlas/blob/fd65c8c0832ef86fd9b7f7397616969817ee696d/assets/banners/azalea.png)压缩为 WebP，保留了完整画面和 2172 × 724 的分辨率。图标由[标准稿（SVG）](https://github.com/poryatlas/poryatlas/blob/faef3e520bc75c57fa13937e981eac817a015389/assets/azalea.svg)导出为 1024 × 1024 PNG，在 48 px 下仍能清楚分辨井沿和斜梯。
 
 两幅图都是 [Pory Atlas 的宝可梦同人作品](https://github.com/poryatlas/poryatlas/blob/fd65c8c0832ef86fd9b7f7397616969817ee696d/docs/ARTWORK.zh-CN.md#素材记录)，不代表获得官方授权。MIT 许可证不涵盖第三方角色。
