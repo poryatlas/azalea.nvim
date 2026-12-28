@@ -2,12 +2,17 @@
 
 ## Reporting a Vulnerability
 
-Use the repository host's private vulnerability reporting for
-`poryatlas/azalea.nvim`. Open the repository's **Security** or
-**Security and quality** tab and select **Report a vulnerability**. Share
-vulnerability details in the private report.
+Reports about the [current release](docs/V0.2_RELEASE.md) or `main` are most
+useful. If you found the issue on an older release, include its exact version
+in the private report.
 
-Include enough information for maintainers to reproduce and assess the report.
+If the repository's **Security** or **Security and quality** tab offers
+**Report a vulnerability**, use that private form. Otherwise,
+[open a public issue](https://github.com/poryatlas/azalea.nvim/issues/new)
+only to ask the maintainers for a private contact method. Share no details
+about the issue until the maintainers confirm a private channel.
+
+Share the following details only through the confirmed private channel.
 
 - The affected azalea.nvim version or commit, Neovim version, and platform.
 - Clear reproduction steps, prerequisites, and minimal sanitized inputs.

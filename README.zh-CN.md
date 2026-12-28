@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/icon.png" width="72" height="72" alt="呆呆兽之井">
+  <img src="assets/icon.png" width="72" height="72" alt="桧皮镇的呆呆兽之井，呆呆兽在斜梯旁探出井沿">
 </p>
 <h1 align="center">Azalea.nvim</h1>
 <p align="center">
@@ -7,6 +7,7 @@
 </p>
 <p align="center">
   <a href="README.md">English</a> · <strong>简体中文</strong><br>
+  <a href="#readme-installation">安装与恢复</a><br>
   <a href="docs/PRD.zh-CN.md">产品需求</a> · <a href="docs/ROADMAP.zh-CN.md">路线图</a> · <a href="CONTRIBUTING.zh-CN.md">贡献指南</a> · <a href="LICENSE">MIT 许可证</a>
 </p>
 
@@ -25,6 +26,8 @@
 
 请准备 Neovim `>= 0.12.0`、Git `>= 2.17`、`flock`、GNU coreutils、`find`、`awk`、`rg`、`fd` 和 `fzf >= 0.36.0`。在 Neovim 配置和插件目录之外运行以下命令。示例使用独立的应用名 `azalea-v02`，保留默认的 `nvim` 配置和用 `azalea` 安装的 [`v0.1.0`](docs/V0.1_RELEASE.zh-CN.md#release-record)。安装时默认从 GitHub 获取插件，离线安装可指定[本地镜像](CONTRIBUTING.zh-CN.md#contributing-verification)。
 
+如需原地升级复制安装的旧版，请先关闭旧版实例，将下方命令中的 `azalea-v02` 统一替换为原应用名。安装脚本会备份即将替换的配置和插件。请保留安装时打印的恢复命令，详见[升级与回退](docs/V0.2_RELEASE.zh-CN.md#upgrade)。
+
 ```sh
 git clone --branch v0.2.0 --single-branch https://github.com/poryatlas/azalea.nvim.git azalea.nvim-v0.2.0 &&
   cd ./azalea.nvim-v0.2.0 &&
@@ -34,9 +37,7 @@ git clone --branch v0.2.0 --single-branch https://github.com/poryatlas/azalea.nv
   nvim .
 ```
 
-在新终端中运行 `NVIM_APPNAME=azalea-v02 nvim .`。在 Neovim 中运行 `:checkhealth azalea`。按 `<Space>?` 查看键位，按 `<Space>ff` 查找文件，按 `<Space>fg` 搜索文本。
-
-如需原地升级复制安装的旧版，请先关闭旧版实例，将上述命令中的 `azalea-v02` 统一替换为原应用名，并保留安装时打印的恢复命令。详见[升级与回退](docs/V0.2_RELEASE.zh-CN.md#upgrade)。
+Neovim 会用 Oil 打开刚克隆的仓库目录。在新终端中运行 `NVIM_APPNAME=azalea-v02 nvim .` 可浏览当前目录。在 Neovim 中运行 `:checkhealth azalea`。按 `<Space>?` 查看键位，按 `<Space>ff` 查找文件，按 `<Space>fg` 搜索文本。
 
 | 调用 | 行为 |
 | --- | --- |
@@ -145,4 +146,6 @@ git config --local core.hooksPath .githooks
 
 ## 许可证
 
-[MIT 许可证](LICENSE)。Copyright 2026 Pory Atlas。
+代码采用 [MIT 许可证](LICENSE)。Copyright 2026 Pory Atlas。
+
+图标选用 Pory Atlas 的[呆呆兽之井标准稿（SVG）](https://github.com/poryatlas/poryatlas/blob/faef3e520bc75c57fa13937e981eac817a015389/assets/azalea.svg)，因为在 72 px 下仍能清楚分辨井沿和斜梯。原稿直接导出为 1024 × 1024 PNG，未改绘。这是[宝可梦同人作品](https://github.com/poryatlas/poryatlas/blob/faef3e520bc75c57fa13937e981eac817a015389/docs/ARTWORK.md)，不代表获得官方授权。MIT 许可证不涵盖第三方角色。

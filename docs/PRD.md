@@ -8,7 +8,7 @@
 
 ## 1. Product Scope and Status
 
-`poryatlas/azalea.nvim` takes its name from Azalea Town in Johto. The [icon depicts Slowpoke Well](../assets/icon.png). The project uses the [MIT License](../LICENSE), Copyright 2026 Pory Atlas.
+`poryatlas/azalea.nvim` takes its name from Azalea Town in Johto. The [icon](../assets/icon.png) depicts Slowpoke Well. See the [artwork credits](../README.md#readme-license). The code is licensed under the [MIT License](../LICENSE). Copyright 2026 Pory Atlas.
 
 Azalea [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) includes the reversible installer, native editor, 9 locked Core repositories, Base UI and `:checkhealth azalea`. Azalea [`v0.2.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.2.0) adds C/C++, Git and all Tier-2 options, bringing the Core count to 16. The [roadmap](ROADMAP.md) assigns external tool provisioning to `v0.3`.
 

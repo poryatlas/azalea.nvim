@@ -8,7 +8,7 @@
 
 ## 1. 产品范围与状态
 
-`poryatlas/azalea.nvim` 得名于城都地区的桧皮镇（Azalea Town），使用[呆呆兽之井图标](../assets/icon.png)。项目采用 [MIT 许可证](../LICENSE)，版权为 Copyright 2026 Pory Atlas。
+`poryatlas/azalea.nvim` 得名于城都地区的桧皮镇（Azalea Town），使用[呆呆兽之井图标](../assets/icon.png)。详见[素材来源与说明](../README.zh-CN.md#readme-license)。代码采用 [MIT 许可证](../LICENSE)。Copyright 2026 Pory Atlas。
 
 Azalea [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) 提供可恢复的安装脚本、原生编辑器、9 个锁定的 Core 仓库、Base UI 和 `:checkhealth azalea`。Azalea [`v0.2.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.2.0) 引入 C/C++、Git 和全部 Tier-2 可选功能，Core 仓库增至 16 个。[路线图](ROADMAP.zh-CN.md)将外部工具安装安排在 `v0.3`。
 
