@@ -1,32 +1,16 @@
+<h1 align="center" id="azaleanvim"><img src="assets/banner.webp" width="100%" alt="Azalea.nvim — Slowpoke peeks out of a stone well beneath flowering azaleas"></h1>
 <p align="center">
-  <img src="assets/banner.png" width="100%" alt="Azalea.nvim – Slowpoke peeks out of a stone well beneath flowering azaleas">
-</p>
-<h1 align="center">
-  <img src="assets/icon.png" width="72" height="72" align="middle" alt="Slowpoke Well and its slanted ladder">&nbsp;Azalea.nvim
-</h1>
-<p align="center">
-  <strong>A native-first Neovim configuration for keyboard-driven editing over SSH.</strong>
+  Azalea.nvim sets up Neovim for code navigation and Git over SSH.
 </p>
 <p align="center">
-  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a><br>
-  <a href="#readme-installation">Installation and restore</a><br>
-  <a href="docs/PRD.md">Product requirements</a> · <a href="docs/ROADMAP.md">Roadmap</a> · <a href="CONTRIBUTING.md">Contributing</a> · <a href="LICENSE">MIT License</a>
+  <strong><a href="#readme-installation">Install</a></strong> · English · <a href="README.zh-CN.md">简体中文</a>
 </p>
-
-`poryatlas/azalea.nvim` takes its name from Azalea Town in Johto. The banner and icon depict Slowpoke Well. Azalea.nvim [`v0.2.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.2.0) adds C/C++ intelligence, Git workflows and optional plugins for Linux x86-64. See the [release notes and test results](docs/V0.2_RELEASE.md).
-
-<a name="readme-design"></a>
-
-## Project Design
-
-1. **`v0.2` editor.** Azalea uses Neovim 0.12+ and standalone `folke/lazy.nvim` without inheriting a distribution. Defaults include `mouse = ""`, copy-only OSC 52 over SSH, `autoformat = false`, and a large-file reading mode. Tool bindings preserve the global `PATH`. `:checkhealth azalea` checks dependencies with timeouts and starts no daemons.
-2. **Languages and tools.** C/C++ intelligence, Git workflows and all Tier-2 options are available. The opt-in `tools.*` catalog and `install.sh --tools <id>` are planned for `v0.3`. External tools own their credentials and domain logic.
 
 <a name="readme-installation"></a>
 
 ## Installation and Restore
 
-Use Neovim `>= 0.12.0`, Git `>= 2.17`, `flock`, GNU coreutils, `find`, `awk`, `rg`, `fd`, and `fzf >= 0.36.0`. Run these commands outside your Neovim configuration and plugin directories. The separate app name `azalea-v02` keeps your default `nvim` configuration and the [`v0.1.0` installation](docs/V0.1_RELEASE.md#release-record) under `azalea` intact. Installation fetches plugins from GitHub by default. For offline installation, supply [local mirrors](CONTRIBUTING.md#contributing-verification).
+On Linux x86-64, use Neovim `>= 0.12.0`, Git `>= 2.17`, `flock`, GNU coreutils, `find`, `awk`, `rg`, `fd`, and `fzf >= 0.36.0`. Run these commands outside your Neovim configuration and plugin directories. The separate app name `azalea-v02` keeps your default `nvim` configuration and the [`v0.1.0` installation](docs/V0.1_RELEASE.md#release-record) under `azalea` intact. Installation fetches plugins from GitHub by default. For offline installation, supply [local mirrors](CONTRIBUTING.md#contributing-verification).
 
 To upgrade a copy installation in place, close the old instance and substitute its app name for `azalea-v02` throughout. The installer backs up the configuration and plugins it replaces. Keep the printed restore command. See [upgrade and rollback](docs/V0.2_RELEASE.md#upgrade) for details.
 
@@ -49,6 +33,15 @@ Neovim opens the checkout in Oil. In a new terminal, run `NVIM_APPNAME=azalea-v0
 | `sh install.sh --restore <id>` | Use the restore command printed at installation with the same backup root to recover the recorded configuration and plugins. |
 
 The `v0.2` installer verifies `HEAD` SHAs and loadability for all 16 Core repositories and the selected Tier-2 repositories against the read-only `lazy-lock.json` in staging. It then backs up the affected XDG configuration and plugin directories outside the checkout, by default under `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`. Installation and restore preserve live state and cache. Ordinary startup stays offline with `install.missing = false` and `checker.enabled = false`. Never invoke `nvim --headless "+Lazy! sync" +qa` during installation or updates. See the [installer contract](docs/PRD.md#installer-contract).
+
+<a name="readme-design"></a>
+
+## Project Design
+
+Azalea.nvim [`v0.2.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.2.0) adds C/C++ intelligence, Git workflows and optional plugins for Linux x86-64. See the [release notes and test results](docs/V0.2_RELEASE.md).
+
+1. **`v0.2` editor.** Azalea uses Neovim 0.12+ and standalone `folke/lazy.nvim` without inheriting a distribution. Defaults include `mouse = ""`, copy-only OSC 52 over SSH, `autoformat = false`, and a large-file reading mode. Tool bindings preserve the global `PATH`. `:checkhealth azalea` checks dependencies with timeouts and starts no daemons.
+2. **Languages and tools.** C/C++ intelligence, Git workflows and all Tier-2 options are available. The opt-in `tools.*` catalog and `install.sh --tools <id>` are planned for `v0.3`. External tools own their credentials and domain logic.
 
 <a name="readme-platforms"></a>
 
@@ -150,6 +143,10 @@ git config --local core.hooksPath .githooks
 
 The code is licensed under the [MIT License](LICENSE). Copyright 2026 Pory Atlas.
 
-We use the original [Azalea.nvim banner](https://github.com/poryatlas/poryatlas/blob/fd65c8c0832ef86fd9b7f7397616969817ee696d/assets/banners/azalea.png) by Pory Atlas (2172 × 724 PNG). For the icon, we chose the [standard Slowpoke Well SVG](https://github.com/poryatlas/poryatlas/blob/faef3e520bc75c57fa13937e981eac817a015389/assets/azalea.svg) because the well rim and slanted ladder remain distinct at 72 px. We exported it as a 1024 × 1024 PNG without altering the design.
+<img src="assets/icon.png" width="48" height="48" align="left" alt="Slowpoke Well and its slanted ladder">
+
+`poryatlas/azalea.nvim` takes its name from Azalea Town in Johto. The banner and icon depict Slowpoke Well.
+
+The banner is a compressed WebP version of the [original PNG by Pory Atlas](https://github.com/poryatlas/poryatlas/blob/fd65c8c0832ef86fd9b7f7397616969817ee696d/assets/banners/azalea.png). It preserves the full scene at 2172 × 724. The icon is a 1024 × 1024 PNG export of the [standard SVG](https://github.com/poryatlas/poryatlas/blob/faef3e520bc75c57fa13937e981eac817a015389/assets/azalea.svg), which keeps the well rim and slanted ladder distinct at 48 px.
 
 Both images are [Pokémon fan art by Pory Atlas](https://github.com/poryatlas/poryatlas/blob/fd65c8c0832ef86fd9b7f7397616969817ee696d/docs/ARTWORK.md#credits). No official authorization is implied, and the MIT License does not cover third-party characters.
