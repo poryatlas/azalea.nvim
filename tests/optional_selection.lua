@@ -13,6 +13,8 @@ local function check()
       end
     end
   end
+  assert((vim.fn.maparg("-", "n") ~= "") == (enabled == "oil"))
+  assert((vim.fn.maparg("<C-h>", "n") ~= "") == (enabled == "window_keys"))
   assert(vim.tbl_count(plugins) == count, "unexpected dependency")
   assert((#vim.api.nvim_get_runtime_file("snippets/cpp/cpp.json", true) > 0) == (enabled == "friendly_snippets"))
   assert((vim.fn.exists("#AzaleaProgress#LspProgress") == 1) == (enabled ~= "fidget"))

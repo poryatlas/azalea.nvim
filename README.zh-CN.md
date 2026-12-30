@@ -41,7 +41,7 @@ Neovim 会用 Oil 打开刚克隆的仓库目录。在新终端中运行 `NVIM_A
 Azalea.nvim [`v0.2.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.2.0) 面向 Linux x86-64，新增 C/C++ 智能编辑、Git 工作流和可选插件。详见[发布说明与验收结果](docs/V0.2_RELEASE.zh-CN.md)。
 
 1. **`v0.2` 编辑器。** 基于 Neovim 0.12+ 和独立的 `folke/lazy.nvim`，不继承第三方发行套件。默认采用 `mouse = ""`、SSH 下仅复制的 OSC 52 和 `autoformat = false`，支持大文件阅读。工具绑定保留全局 `PATH`，`:checkhealth azalea` 在限定时间内检查依赖，不启动守护进程。
-2. **语言和工具。** 当前支持 C/C++ 智能编辑、Git 工作流和全部 Tier-2 可选功能。`v0.3` 计划通过可选的 `tools.*` 目录和 `install.sh --tools <id>` 管理外部工具。凭据和领域逻辑由工具负责。
+2. **阅读与编辑。** [当前开发版](#readme-reading)在 C/C++ 和 Git 工作流基础上加入键盘导航、按需预览和项目搜索。
 
 <a name="readme-platforms"></a>
 
@@ -85,6 +85,36 @@ return {
 
 用 `]c` 和 `[c` 跳转变更块，按 `<Space>hp` 预览（`Esc` 关闭）、`<Space>hs` 暂存、`<Space>hr` 重置、`<Space>hb` 查看行归属。大文件和纯文本阅读停用变更标记。使用 `:Git` 查看状态、`:Gclog` 查历史、`:Gdiffsplit HEAD` 打开原生差异视图，或用 `:Git difftool --name-status` 列出变化。
 
+<a name="readme-reading"></a>
+
+## 在 v0.3 开发版中阅读代码
+
+上方安装示例使用已发布的 `v0.2.0`。在当前开发版中，`nvim .` 打开只读 Devon 项目树。`l` 展开，`h` 收起，`Enter` 打开，`q` 关闭。按 `P` 固定项目树或大纲，`Tab` 在两者间切换。项目会话不保存侧栏。
+
+| 用途 | 按键 |
+| --- | --- |
+| 浏览文件和符号 | `<Space>e` 打开项目树，`<Space>co` 打开大纲，`<Space>fs` 搜索符号。 |
+| 阅读 C/C++ | `<Space>ch` 切换头文件和源文件。装好 C/C++ 解析器后，`<Space>cz` 收起函数体或恢复原来的折叠。 |
+| 追踪调用 | `<Space>ci` 查调用者，`<Space>cu` 查被调用者，`<Space>cl` 恢复最近的调用树。逐层展开感兴趣的分支。 |
+| 跳转或预览 | `gd` 优先用 LSP 查定义，`<Space>cm` 查实现。唯一结果直接跳转，多处命中时列出候选。`<Space>cp` 原地预览定义，等待服务器响应时可再按一次，结果返回后直接进入预览。`Esc` 取消请求或关闭预览。 |
+| 查看引用 | `<Space>cr` 按文件分组，即使只有一处引用也显示列表。用 `p` 开关预览。在引用或实现列表中，`Alt-q` 把单条位置或整个文件组导出到新的 Quickfix 列表，`:colder` 回到上一份。 |
+| 找回阅读位置 | `<Space>fj` 搜索跳转记录，`<Space>fm` 查标记，`<Space>fo` 查最近文件。保留原生 `Ctrl-O` 和 `Ctrl-I`。 |
+| 项目搜索 | `<Space>fg` 输入正则。选中后按 `<Space>fg` 或普通模式按 `<Space>fw` 按原文搜索。项目树中用 `g/` 搜索指定目录。`<Space>fh` 恢复本次运行中每个项目最近 30 条搜索。 |
+| 预览替换 | `Alt-x` 将查询词、匹配方式、目录和过滤条件带入 Grug Far，进入预览不写文件。`<Space>fr` 或 `<Space>sr` 打开全新预览。 |
+| 重访项目 | `<Space>fp` 打开最近项目。`f` 筛选，`Enter` 打开项目树，`s` 恢复最近保存的会话，`d` 只移除历史记录。 |
+| 查看磁盘变化 | `<Space>fc` 或 `:AzaleaChanges` 优先列出未解决冲突。同名文件可用缓冲区编号对照 `:ls`。`d` 打开原生 Diff，在磁盘一侧按 `q` 返回。`K` 保留草稿且不写盘，`r` 确认后重载。若读取期间磁盘版本再次变化，草稿会以只读方式保留，方便重新核对。`q` 关闭列表并保留待处理项。 |
+| 查快捷键 | `<Space>?` 查看分组，`<Space>fk` 搜索说明。 |
+
+大纲中按 `a` 切换精简和完整模式，浮窗中按 `p` 预览源码，按 `r` 刷新。文件未修改时，重开大纲可以复用上一次 Tree-sitter 结果。如果 C++ 头文件大纲不全，可用 `:set filetype?` 检查。若 `.h` 被识别为 C，用 `:setlocal filetype=cpp` 后重新打开大纲。设置 `navigation.gd = "native"` 可保留 Vim 的 `gd`，改用 `<Space>cd` 跳转到 LSP 定义。
+
+已配置解析器时，标记为 `[Large]` 且达到 100,000 行或 8 MiB 的 C/C++ 文件默认用原生语法高亮和缩进折叠，打开即可编辑。按 `<Space>cz` 后可继续浏览，扫描完成后会收起符合缩进层级的函数体。扫描期间再按一次可取消。部分函数体没有收起时，可用 `:setlocal shiftwidth?` 检查缩进宽度。只想快速查看时可用 `:AzaleaPlainRead file`。
+
+项目搜索中用 `Alt-d` 切换目录，`Alt-t` 输入 `*.cpp *.hpp` 等文件名模式，`Alt-h` 包含隐藏文件，`Alt-i` 包含被忽略的文件，`Alt-f` 跟随符号链接。`Alt-r` 切换正则与字面量，`Alt-q` 将选中结果导出到 Quickfix。恢复历史时会带回这些设置，新搜索沿用项目默认范围。
+
+自动保存和自动恢复分别开启，默认均关闭。直接打开一个或多个文件时，除非主动恢复会话，否则退出时保留项目原快照。无参数交互启动可自动恢复最近保存的会话。`<Space>sl` 始终加载手动存档。
+
+在[本地配置](docs/PRD.zh-CN.md#local-configuration)中设置 `features.oil = true` 后，可用 `-` 进入 Oil 编辑目录。未启用时保留 Vim 原生移动。现有插件锁文件保持不变。
+
 <a name="readme-ui"></a>
 
 ## 工具控制界面的 Base UI
@@ -104,11 +134,11 @@ Azalea 锁定了 [`poryatlas/devon.nvim` `v0.2.1`](https://github.com/poryatlas/
 
 | 层级 | 独立 Git 仓库数 | 默认状态 |
 | --- | --- | --- |
-| [Core](docs/PRD.zh-CN.md#tier-1) | 16 | 默认启用。`v0.1` 的 9 个锁定版本保持不变，`v0.2` 新增 7 个。 |
+| [Core](docs/PRD.zh-CN.md#tier-1) | 16 | 默认安装。`v0.1` 的 9 个锁定版本保持不变，`v0.2` 新增 7 个。 |
 | [正式支持的可选模块](docs/PRD.zh-CN.md#tier-2) | 12 | 关闭。另有 4 个同仓 `mini.nvim` 模块可按需启用。 |
 | [外部工具目录](docs/PRD.zh-CN.md#tier-3) | 4 | 关闭。原生终端 TUI 和单体仓库打包方式新增 0 个仓库。 |
 
-路线图共包含 **32 个独立 Git 插件仓库**。当前锁定 28 个仓库。Tier-2 按需安装，Tier-3 留给 `v0.3`。Neovim 内置功能、同仓模块、Tree-sitter 解析器产物和外部 CLI 单独记录。在 Git 忽略的 `lua/azalea/local.lua` 中设置 `colorscheme`、`icon_style`、`autoformat`、`largefile`、`features.*`、`tools.*`、`toolchains`、`managed` 和 `projects`。见[本地配置结构](docs/PRD.zh-CN.md#local-configuration)。
+现有矩阵共包含 **32 个独立 Git 插件仓库**。当前锁定 28 个仓库。Tier-2 按需安装，Tier-3 不纳入本轮 v0.3。Neovim 内置功能、同仓模块、Tree-sitter 解析器产物和外部 CLI 单独记录。在 Git 忽略的 `lua/azalea/local.lua` 中设置浏览、补全、快捷键提示、会话和工具链选项。见[本地配置结构](docs/PRD.zh-CN.md#local-configuration)。
 
 <a name="readme-roadmap"></a>
 
@@ -118,7 +148,7 @@ Azalea 锁定了 [`poryatlas/devon.nvim` `v0.2.1`](https://github.com/poryatlas/
 | --- | --- |
 | [v0.1](docs/ROADMAP.zh-CN.md#v01) | 安装脚本、锁定插件、原生编辑器、Base UI、核心编辑与导航、健康检查和 CI。 |
 | [v0.2](docs/ROADMAP.zh-CN.md#v02) | C/C++ 智能编辑、独立解析器生命周期、Git 工作流和 Tier-2 模块。 |
-| [v0.3](docs/ROADMAP.zh-CN.md#v03) | 工具目录安装、外部前端和 TUI，以及参考单体仓库控制客户端。 |
+| [v0.3](docs/ROADMAP.zh-CN.md#v03) | 键盘导航、轻量项目浏览、代码阅读和编辑反馈。 |
 | [v1.0](docs/ROADMAP.zh-CN.md#v10) | 完整多语言覆盖、平台与 glibc 验证、校准后的预算及稳定约定。 |
 | [Future](docs/ROADMAP.zh-CN.md#future) | 扩展平台和目录条目，并在 Neovim `ui2` 脱离实验阶段后评估。 |
 

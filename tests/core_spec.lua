@@ -39,6 +39,16 @@ local function unit()
   vim.opt.rtp:prepend(unrelated)
   eq(false, config.load().autoformat)
   eq({}, config.diagnostics)
+  write(
+    path,
+    [[return {browser={layout="side",follow="bad",sources={cpp="unknown"},kinds={cpp={"NotASymbol"}}},navigation={gd="bad"},completion={confirm="always"},keyhelp={delay=-2},sessions={auto_save=1}}]]
+  )
+  local invalid = config.load()
+  eq(8, #config.diagnostics)
+  eq({ layout = "shared", follow = "gentle", sources = {}, kinds = {} }, invalid.browser)
+  eq("lsp", invalid.navigation.gd)
+  eq("ctrl-y", invalid.completion.confirm)
+  eq(false, invalid.sessions.auto_save)
   local original = vim.notify
   local warnings = {}
   vim.notify = function(msg, level)
@@ -523,7 +533,7 @@ local function navigation()
   for name, f in pairs(original) do
     fzf[name] = f
   end
-  assert(fn.maparg("-", "n", false, true).desc)
+  eq("", fn.maparg("-", "n"))
   eq(2, fn.exists(":GrugFar"))
   assert(fn.maparg("<leader>j", "n", false, true).desc)
   eq("", fn.maparg("<leader>j", "x"))
@@ -709,6 +719,40 @@ local function check_profile(case)
     eq("/bin/true", resolve("git", { root = root }).path)
     eq(_G.start_path, vim.env.PATH)
     return
+  elseif case == "reader" then
+    eq({}, config.diagnostics)
+    eq("stacked", opts.browser.layout)
+    eq("full", opts.browser.follow)
+    eq("lsp", opts.browser.sources.cpp)
+    eq({ "Function", "Field" }, opts.browser.kinds.cpp)
+    eq("native", opts.navigation.gd)
+    eq("enter", opts.completion.confirm)
+    eq("extended", opts.keyhelp.level)
+    eq(330, require("which-key.config").options.delay)
+    local wk = require("which-key.config")
+    assert(
+      vim.wait(1000, function()
+        return fn.maparg("<Space>", "n", false, true).desc == "which-key-trigger"
+      end),
+      vim.inspect(wk.triggers)
+    )
+    eq(1, #wk.triggers.mappings)
+    assert(vim.tbl_isempty(wk.triggers.modes))
+    assert(fn.maparg("<C-h>", "n") ~= "" and fn.maparg("<leader>we", "n") ~= "")
+    local keys = {}
+    for _, row in ipairs(require("azalea.ui.shortcuts").entries("minimal")) do
+      keys[row[1]] = row[2]
+    end
+    eq(nil, keys["Space "])
+    for _, key in ipairs({ "H", "J", "K", "L" }) do
+      eq("Window " .. key:lower(), keys["<C-" .. key .. ">"])
+    end
+    assert(fn.maparg("-", "n", false, true).desc and not package.loaded.oil)
+    api.nvim_feedkeys("-", "mx", false)
+    assert(vim.wait(1500, function()
+      return vim.bo.filetype == "oil"
+    end))
+    return
   elseif case == "future" then
     assert(opts.autoformat and opts.tools.octo and opts.features.mini_ai)
     assert(MiniAi and MiniPairs and MiniTabline and MiniNotify)
@@ -728,7 +772,7 @@ local function check_profile(case)
   for _, hook in ipairs(api.nvim_get_autocmds({ event = "BufWritePre" })) do
     assert(hook.group_name ~= "AzaleaFormat")
   end
-  eq(17, vim.tbl_count(opts.features))
+  eq(19, vim.tbl_count(opts.features))
   eq(3, vim.tbl_count(opts.tools))
   for _, switches in ipairs({ opts.features, opts.tools }) do
     for _, v in pairs(switches) do
@@ -768,6 +812,11 @@ local function profiles()
     [[return {autoformat=true,features={mini_ai=true,mini_pairs=true,mini_tabline=true,mini_notify=true},tools={octo=true,leetcode=true,lazygit=true}}]],
     true
   )
+  run(
+    "reader",
+    [[return {features={oil=true,window_keys=true},browser={layout="stacked",follow="full",sources={cpp="lsp"},kinds={cpp={"Function","Field"}}},navigation={gd="native"},keyhelp={auto_popup=true,delay=330,level="extended"},completion={confirm="enter"}}]],
+    true
+  )
   run("unprovisioned", nil, true)
   run("missing_opt_in", "return {features={mason=true}}", true)
 end
@@ -780,9 +829,11 @@ if vim.env.AZALEA_TEST_SUITE == "unit" then
   unit()
 else
   assert(vim.g.azalea_provisioned)
-  if fn.argc() > 0 then
-    eq("oil", vim.bo.filetype)
-    assert(api.nvim_buf_get_name(0):match("^oil://"))
+  if vim.tbl_contains(vim.v.argv, ".") then
+    eq("azalea_project", vim.bo.filetype)
+    eq(0, fn.argc())
+    assert(not package.loaded.oil)
+    require("azalea.browser").close()
     vim.cmd.enew()
   end
   eq("", vim.o.mouse)

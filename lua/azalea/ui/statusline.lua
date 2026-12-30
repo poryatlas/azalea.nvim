@@ -41,16 +41,20 @@ end
 local function active()
   local mode, hl = line.section_mode({ trunc_width = 76 })
   local right = line.is_truncated(90) and "%l:%v" or "Ln %l  Col %v"
+  local name, context = label(), ""
   if vim.b.azalea_welcome then
     right = "i  Edit    :q  Quit"
   elseif vim.b.azalea_terminal then
     right = vim.fn.mode() == "t" and [[Ctrl-\ Ctrl-N  Normal]] or "Space tt  Hide"
+  elseif not line.is_truncated(80) then
+    local width = vim.api.nvim_win_get_width(0) - vim.fn.strdisplaywidth(name)
+    context = escape(require("azalea.reading").context(math.min(56, width - 58)))
   end
   return line.combine_groups({
     { hl = hl, strings = { mode } },
     { hl = "MiniStatuslineDevinfo", strings = { escape(line.section_git({ trunc_width = 100 })) } },
     "%<",
-    { hl = "MiniStatuslineFilename", strings = { label() } },
+    { hl = "MiniStatuslineFilename", strings = { name, context } },
     "%=",
     {
       hl = "MiniStatuslineDevinfo",

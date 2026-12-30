@@ -10,6 +10,52 @@ assert(blink.fuzzy.implementation == "lua" and not blink.fuzzy.prebuilt_binaries
 assert(not blink.sources.providers.snippets.opts.friendly_snippets)
 assert(not blink.sources.providers.lazydev)
 
+local docs = blink.completion.documentation
+assert(not blink.completion.list.selection.auto_insert())
+assert(docs.auto_show and docs.auto_show_delay_ms == 300 and docs.update_delay_ms == 300)
+local mappings = require("blink.cmp.keymap").get_mappings
+local keys = mappings(blink.keymap, "default")
+assert(keys["<C-y>"][1] == "select_and_accept" and keys["<C-e>"][1] == "cancel")
+assert(keys["<C-n>"][1] == "select_next" and keys["<C-p>"][1] == "select_prev")
+assert(not keys["<CR>"] and keys["<Tab>"][1] == "snippet_forward")
+for mode, key in pairs({ enter = "<CR>", tab = "<Tab>" }) do
+  options.completion.confirm = mode
+  local alternate = mappings(require("azalea.plugins.language")[1].opts().keymap, "default")
+  assert(alternate[key][1] == "accept" and alternate[key][#alternate[key]] == "fallback")
+  assert(alternate["<C-y>"][1] == "select_and_accept")
+  assert(vim.list_contains(alternate["<Tab>"], "snippet_forward"))
+end
+options.completion.confirm = "ctrl-y"
+
+local function check_diagnostics()
+  vim.cmd.enew()
+  api.nvim_buf_set_lines(0, 0, -1, false, { "one", "two" })
+  local ns = api.nvim_create_namespace("azalea.test.inline")
+  local messages = {
+    { lnum = 0, col = 0, message = "first\nextra detail" },
+    { lnum = 1, col = 0, message = string.rep("甲", 100) },
+  }
+  vim.diagnostic.set(ns, 0, messages)
+  local text = vim.diagnostic.get_namespace(ns).user_data.virt_text_ns
+  for row = 1, 2 do
+    api.nvim_win_set_cursor(0, { row, 0 })
+    -- Native current_line uses CursorMoved on 0.12 and CursorHold on 0.13.
+    api.nvim_exec_autocmds("CursorMoved", { buffer = 0 })
+    api.nvim_exec_autocmds("CursorHold", { buffer = 0 })
+    local marks = api.nvim_buf_get_extmarks(0, text, 0, -1, { details = true })
+    assert(#marks == 1 and marks[1][2] == row - 1, vim.inspect(marks))
+    local chunks = marks[1][4].virt_text
+    local expected = row == 1 and "first" or string.rep("甲", 77) .. "..."
+    assert(vim.trim(chunks[#chunks][1]) == expected)
+  end
+  assert(vim.diagnostic.get(0, { namespace = ns, lnum = 0 })[1].message == messages[1].message)
+  vim.b.azalea_largefile = true
+  vim.diagnostic.set(ns, 0, messages)
+  assert(#api.nvim_buf_get_extmarks(0, text, 0, -1, {}) == 0)
+  vim.cmd.bwipeout({ bang = true })
+end
+check_diagnostics()
+
 local dir = home .. "/C++ [1]"
 fn.mkdir(dir .. "/src", "p")
 assert(uv.fs_symlink(dir, home .. "/alias"))

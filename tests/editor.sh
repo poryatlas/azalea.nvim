@@ -65,6 +65,11 @@ timeout -k 2 30 env SHELL=/bin/sh PATH="$tmp/empty" AZALEA_TEST_PATH="$tmp/empty
 rm "$HOME/passed"
 unset AZALEA_TEST_GIT
 exercise language
+exercise relations
+exercise browser
+exercise workflow
+exercise changes
+exercise projects
 sh "$root/install.sh" --restore "$id"
 assert_unpublished
 echo 'return { features = { quicker = true, mini_ai = true } }' >"source/$profile"

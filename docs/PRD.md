@@ -10,10 +10,10 @@
 
 `poryatlas/azalea.nvim` takes its name from Azalea Town in Johto. The [icon](../assets/icon.png) depicts Slowpoke Well. See the [artwork credits](../README.md#readme-license). The code is licensed under the [MIT License](../LICENSE). Copyright 2026 Pory Atlas.
 
-Azalea [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) includes the reversible installer, native editor, 9 locked Core repositories, Base UI and `:checkhealth azalea`. Azalea [`v0.2.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.2.0) adds C/C++, Git and all Tier-2 options, bringing the Core count to 16. The [roadmap](ROADMAP.md) assigns external tool provisioning to `v0.3`.
+Azalea [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) includes the reversible installer, native editor, 9 locked Core repositories, Base UI and `:checkhealth azalea`. Azalea [`v0.2.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.2.0) adds C/C++, Git and all Tier-2 options, bringing the Core count to 16. The [v0.3 roadmap](ROADMAP.md#v03) focuses on navigation and code reading.
 
 1. **Native-first Neovim configuration.** Build from scratch on Neovim 0.12+ and standalone `folke/lazy.nvim`, with zero inheritance from third-party distributions. Prioritize C/C++ in a multi-language editor with keyboard-only SSH, explicit formatting and toolchain bindings, responsive large-file reading, and a thin Base UI host bridge in `lua/azalea/ui/`.
-2. **Neovim-frontend tool management.** Use the POSIX `install.sh` and a decoupled, opt-in catalog for standalone plugins, native-terminal TUIs, and monorepo clients. External tools own their domain logic and credentials. Provide passive, time-bounded probes through `:checkhealth azalea`.
+2. **Project navigation.** Open files through a Devon tree or search with fzf-lua. Follow calls and references on demand. Reuse native jumps and marks. Keep tool bindings explicit and avoid background scans.
 
 <a name="native-editor"></a>
 
@@ -29,7 +29,10 @@ The API floor is **Neovim >= 0.12.0** and the reference version is **0.12.6**. K
 | LSP and lists | Native `vim.lsp.config`, `vim.lsp.enable`, `vim.diagnostic`, quickfix, and location lists. |
 | Undo | `<leader>uu` loads `:packadd nvim.undotree` on demand. Restrict it to ordinary modifiable buffers with `readonly` off because Undotree cursor motion mutates undo state even with `readonly` set. |
 | Diff | Native diff uses `inline:char,linematch:40`. Document `:packadd nvim.difftool` and recommend a dedicated tab. |
-| Session and terminal | Use `<leader>ss` to save a project session with `:mksession` and `<leader>sl` to load it. Check for unsaved changes, including hidden and unnamed buffers, before running the session script. If any are found, identify the buffer and keep the layout, cursor and options intact. Toggle one shared `:terminal` split with `<leader>tt`. |
+| External changes | Coalesce conflict notifications. Open `<leader>fc` on request. Keep pending drafts separate from the last 100 resolved events in memory. Read the whole disk file for comparison only on an explicit native diff. Before reloading, ask with Cancel selected and check both versions again. Restore the draft if the read fails. If a different version was read, protect it from a subsequent plain `:write` by marking the draft read-only. |
+| Code locations | Jump to a unique definition or implementation. Preview in place with `<leader>cp`. A second press focuses the result of the same request. Cancel on `Esc` or leaving the source during lookup. Keep references in a list and calls in a tree. Export selected search results, references or implementations to Quickfix only on `Alt-q`. |
+| C/C++ counterparts | `<leader>ch` asks clangd first. For a local fallback, check siblings and mirrored `src/` and `include/` paths. If neither works, accept a single package directory under `include/` when a matching include appears in the first 8 KiB of the source. Avoid recursive scans. |
+| Session and terminal | Use `<leader>ss` to save a project session with `:mksession` and `<leader>sl` to load it. Check for unsaved changes, including hidden and unnamed buffers, before running the session script. If any are found, identify the buffer and keep the layout, cursor and options intact. Use `<leader>fp` to open a project or restore its latest session with the same draft check. After switching projects, unlist hidden, unmodified files outside the new project without unloading them. Preserve visible splits and mixed-project arguments. Store up to 30 roots in `stdpath("state")/azalea/recent.json`. Toggle one shared `:terminal` split with `<leader>tt`. |
 | Terminal UI | Keyboard-only SSH and copy-only OSC 52 by default. Provide the large-file reading tier. Keep experimental `vim._core.ui2` off. |
 
 <a name="installer-contract"></a>
@@ -46,7 +49,7 @@ The API floor is **Neovim >= 0.12.0** and the reference version is **0.12.6**. K
 | `sh install.sh --install` | Stage and verify the configuration and locked plugins, then publish a copy by default. Back up the affected managed XDG config and plugin data destinations (`$XDG_CONFIG_HOME/$NVIM_APPNAME` and `$XDG_DATA_HOME/$NVIM_APPNAME/lazy/<name>`) under a timestamped restore ID outside the repository checkout (default `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`) before replacing them, leaving live XDG state (`undo/`, `shada/`, sessions) and cache untouched. |
 | `sh install.sh --install --symlink` | Use the same verification and backup procedure and link the configuration to the selected checkout. |
 | `sh install.sh --restore <id>` | Validate the backup record and restore the recorded managed XDG config and plugin data destinations to their prior state while preserving live XDG state and cache. |
-| `sh install.sh --tools <id>` | Planned for `v0.3`. Explicitly provision the selected catalog tool. Manage backend binaries and pinned external checkouts outside the plugin manager's data directory. |
+| `sh install.sh --tools <id>` | Reserved proposal outside v0.3. This checkout does not provide this command. |
 
 For a symlink install, run `sh install.sh --check --symlink` first to validate the checkout profile. For offline installation, pass `--plugin-cache <dir>` with bare mirrors for 16 Core repositories and any selected Tier-2 repositories. [Full validation](../specs/002-v02-editor/quickstart.md) uses all 28 mirrors.
 
@@ -108,19 +111,19 @@ Count only unique Git plugin repositories. The matrix contains **16 Core + 12 Ti
 
 #### Tier 1 — Core (16 repositories)
 
-All Core repositories are enabled by default, with conditional loading for their roles and local overrides. Repositories 1–9 ship in `v0.1` and repositories 10–16 follow in `v0.2`.
+The installer provisions all Core repositories. Activation depends on their roles and local settings. Oil requires an explicit opt-in in the v0.3 development version. Repositories 1–9 ship in `v0.1` and repositories 10–16 follow in `v0.2`.
 
 | # | Repository | Role and configuration |
 | --- | --- | --- |
 | 1 | `folke/lazy.nvim` | Standalone plugin manager with `install.missing = false` and `checker.enabled = false`. |
 | 2 | `nvim-mini/mini.nvim` | 5 Core modules. `mini.surround` uses `gs`. `mini.statusline` adds a single-line LSP and action progress segment. `mini.icons` defaults to `style = "ascii"` with opt-in `"glyph"`. `mini.bufremove` uses `<leader>bd`. `mini.input` provides floating `vim.ui.input`. |
 | 3 | `poryatlas/devon.nvim` | `v0.2.1` supplies native windows, layouts, keyboard help, trees, tables, streaming logs, live filters, confirmation, explicit copying, and shared progress. See the [Base UI contract](#base-ui) and [toolkit design](UI_TOOLKIT_DESIGN.md). |
-| 4 | `folke/which-key.nvim` | Keep `triggers = {}`. Open project groups with `<leader>?` and the full list with `:WhichKey`. Hide empty groups. |
+| 4 | `folke/which-key.nvim` | Keep triggers empty by default. Open project groups with `<leader>?` or enable delayed Space hints in Normal mode. Hide empty groups. |
 | 5 | `catppuccin/nvim` | Default RGB dark scheme `catppuccin-mocha`. Apply after confirmed truecolor through `VimEnter` or `OptionSet termguicolors`, with native `default` as fallback. Stay enabled when `colorscheme` is unset or selects any `catppuccin*` flavor (`catppuccin`, `catppuccin-mocha`, `catppuccin-macchiato`, `catppuccin-frappe`, `catppuccin-latte`), and set `enabled = false` automatically only when `local.lua` selects a non-Catppuccin scheme. |
 | 6 | `folke/flash.nvim` | Normal-mode jump labels on `<leader>j` only. Set `modes.char.enabled = false` and `modes.search.enabled = false`. Load on invocation. |
 | 7 | `ibhagwan/fzf-lua` | Files, grep, buffers, symbols, and `vim.ui.select` with `{ no_hide = true }`. Bind `fzf`, `rg`, and `fd` explicitly and use the Git root as picker cwd in repositories. |
-| 8 | `stevearc/oil.nvim` | Buffer-style directory editing with early registration for `nvim .`. |
-| 9 | `MagicDuck/grug-far.nvim` | Multi-file preview and selective search/replace on `<leader>sr`, with Git-root cwd in repositories. |
+| 8 | `stevearc/oil.nvim` | Still provisioned during migration. Enable `features.oil` to edit a directory with `-`. Devon handles `nvim .`. |
+| 9 | `MagicDuck/grug-far.nvim` | Open a project replacement preview with `<leader>fr` or the existing `<leader>sr`. From project search, `Alt-x` preserves the query including literal line breaks, matching mode, directory and filters. |
 | 10 | `nvim-treesitter/nvim-treesitter` | `main`, `lazy = false`, for highlighting, folds, and queries, with a separate lifecycle for prebuilt or staged parsers. |
 | 11 | `nvim-treesitter/nvim-treesitter-textobjects` | `main`, sole owner of the AST text objects `af`, `if`, `ac`, `ic`, `aa`, and `ia`. |
 | 12 | `neovim/nvim-lspconfig` | Server definitions with native `vim.lsp.config` and `vim.lsp.enable`. C++ defaults to `clangd`, with explicit project override `ccls -v=-2`. |
@@ -148,7 +151,7 @@ All are disabled by default and enabled through `features.*` in `lua/azalea/loca
 | 2 | `stevearc/quicker.nvim` | Improve quickfix display with `ft = "qf"` and `highlight.load_buffers = false`. |
 | 3 | `nvim-treesitter/nvim-treesitter-context` | Syntax context with `max_lines = 3` and an explicit toggle. |
 | 4 | `MeanderingProgrammer/render-markdown.nvim` | `ft = "markdown"`, Azalea-owned ASCII marker configuration overrides when `icon_style = "ascii"` (avoiding Private Use Area glyphs), and `:RenderMarkdown buf_toggle`. |
-| 5 | `stevearc/aerial.nvim` | Optional symbol outline whose C++ `filter_kind` includes `Namespace`. |
+| 5 | `stevearc/aerial.nvim` | Legacy opt-in for `:AerialToggle` and `:AerialOpen` during migration. Use `<leader>co` for the built-in outline. |
 | 6 | `j-hui/fidget.nvim` | Optional LSP progress display. It takes over LSP progress from the statusline while tool-action progress stays in the statusline. Leave its notification override off. |
 | 7 | `folke/lazydev.nvim` | Neovim Lua development support. |
 | 8 | `dchinmay2/clangd_extensions.nvim` | Optional `clangd` actions from the mirror of `p00f/clangd_extensions.nvim`. Count only the selected mirror. |
@@ -163,7 +166,7 @@ Enable switches under `features` in the active profile. Reinstall in the origina
 
 #### Tier 3 — External Neovim-Frontend Tool Catalog (4 repositories)
 
-All catalog entries are disabled by default and enabled through `tools.*` in `lua/azalea/local.lua`.
+These reserved entries are outside v0.3. They remain disabled. The current installer does not provision them.
 
 | Repository or integration | Role and configuration |
 | --- | --- |
@@ -186,8 +189,14 @@ Load optional overrides from gitignored `lua/azalea/local.lua`. Core supplies th
 | `icon_style` | `"ascii"` by default. Choose `"glyph"` explicitly. |
 | `autoformat` | Defaults to `false`. Opt in to format ordinary writable C/C++ files before saving. Skip large and plain reads. |
 | `largefile` | Optional threshold table `{ max_bytes = 1048576, max_lines = 25000 }` (1 MiB or 25,000 lines, inclusive) for the automatic large-file reading tier. |
-| `features.*` | Defaults to `false` for each of 12 repositories, 4 shared modules and the independent `osc52_bidirectional` switch. |
-| `tools.*` | Boolean switches keyed by catalog ID, all `false` by default. Reference IDs are `octo`, `leetcode`, and `lazygit`. From `v0.3`, enabling a tool makes its entry point available after provisioning. |
+| `features.*` | All default to `false`. Includes 12 opt-in repositories, 4 shared modules, `osc52_bidirectional`, `oil` and `window_keys`. Window keys add Normal-mode `Ctrl-H/J/K/L`, `<leader>-`, `<leader>\|` and `<leader>we`. |
+| `browser` | `layout` uses `shared` or `stacked`. `follow` uses `gentle`, `static` or `full`. The first option is the default. `sources` maps filetypes to `treesitter` (default) or `lsp`, with fallback when unavailable. |
+| `browser.kinds` | Optional per-filetype list of symbol kinds for the compact outline, e.g. `cpp = { "Namespace", "Class", "Struct", "Function", "Method", "Field" }`. Use LSP kind names or `TypeAlias`. Press `a` to show all results from the active source. |
+| `navigation.gd` | Default `lsp` uses a buffer mapping when LSP attaches, preserves existing mappings and falls back to Vim when no client supports definition lookup. Choose `native` to keep Vim's `gd` and use `<leader>cd` for LSP. |
+| `completion.confirm` | `ctrl-y` by default. `enter` and `tab` also allow that key to accept a selection. Documentation follows a stable selection after 300 ms. |
+| `keyhelp` | `auto_popup` is off. `delay` is 400 ms by default. `level` for `<leader>fk` is `minimal`, `standard` (default) or `extended`. |
+| `sessions` | `auto_save` and `auto_restore` are independent and off by default. Save a snapshot only with a file open and only after a bare launch, a directory launch or a successful session restore. A bare interactive launch restores the newer readable save, preferring the manual save on a tie. `<leader>ss` and `<leader>sl` only use the manual file. |
+| `tools.*` | Legacy switches for `octo`, `leetcode` and `lazygit`. All default to `false` and have no runtime entry points. |
 | `toolchains` | Optional map of declared host executable paths (e.g., `clangd`, `clang_format`, `fzf`, `rg`, `fd`, `gh`) passed directly to consumers without mutating global `PATH`. |
 | `managed` | Empty by default. For each local managed tool declare an absolute `path`, `platform` (such as `Linux-x86_64`), minimum `glibc` (such as `2.34`) and a trusted 64-digit hexadecimal `sha256`. Verification failure blocks the binding. |
 | `projects` | Optional map keyed by trusted project root paths (expanded and canonicalized on load) for project-specific tool bindings, using `toolchains = { ... }` for plain CLI executables (such as `rg`, `fd`, `fzf`, `git`, `clang_format`) and structured entries such as `cpp_lsp = { server = "ccls", cmd = "/usr/bin/ccls", args = { "-v=-2" } }`. |
@@ -201,7 +210,14 @@ return {
     max_bytes = 1048576,
     max_lines = 25000,
   },
+  browser = { layout = "shared", follow = "gentle", sources = {}, kinds = {} },
+  navigation = { gd = "lsp" },
+  completion = { confirm = "ctrl-y" },
+  keyhelp = { auto_popup = false, delay = 400, level = "standard" },
+  sessions = { auto_save = false, auto_restore = false },
   features = {
+    oil = false,
+    window_keys = false,
     mini_ai = false,
     mini_pairs = false,
     mini_tabline = false,
@@ -273,7 +289,7 @@ C/C++ leads `v0.2`. Use `clangd` by default and respect project compilation data
 
 <a name="external-tools"></a>
 
-## 8. External Neovim-Frontend Tools
+## 8. External Neovim-Frontend Tools (deferred design)
 
 ### REQ-FE-01
 
@@ -298,6 +314,8 @@ Capture outgoing copy bytes and the absence of default queries in a PTY. Record 
 ### REQ-OPS-02
 
 Start the tunable large-file tier at **1 MiB or 25,000 lines**, checking size before reading and line count afterward. Retain filetype, highlighting, folds, and semantic tokens where available. Defer auxiliary blame, idle lint, inlay hints, automatic previews, repeated symbol refresh, and decorative redraws. Keep animations off by default. Use `:AzaleaPlainRead [file]` for read-only viewing without highlighting. Use `:AzaleaPlainRead!` only to discard unsaved edits. Return to normal reading with `:edit`.
+
+With verified C/C++ parsers, defer automatic Tree-sitter highlighting and expression folds for large buffers that reach **100,000 lines or 8 MiB**. Use native syntax highlighting with a 300-line synchronization limit and open indentation folds. Long multiline comments can lose highlighting after a distant jump. Keep text objects and outlines available on demand. `<leader>cz` parses on request and closes only matching indented bodies. Show progress in the statusline and cancel pending fold changes on a second press, an edit or leaving the window. Keep other windows and existing folds intact.
 
 Use the nearest ancestor `.git` marker for repository cwd, including linked worktrees. Outside a repository use the deepest attached LSP workspace containing the buffer, then window-local cwd. Inspect the selected root with `:AzaleaRoot`. Language server workspace, compilation database, and formatter configuration discovery retain their own project rules.
 

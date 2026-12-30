@@ -74,13 +74,42 @@ function M.health()
   end
 end
 
-local function folds(buf)
+-- An expression fold visits every line even when every fold is open. At
+-- generated-source sizes the parser can also stall input after first paint.
+-- FileType may run before the line-based BufReadPost check.
+local function defer(buf)
+  local lines = api.nvim_buf_line_count(buf)
+  if lines < 100000 and api.nvim_buf_get_offset(buf, lines) < 8 * 1024 * 1024 then
+    return false
+  end
+  return vim.b[buf].azalea_largefile or lines >= require("azalea.config").options.largefile.max_lines
+end
+
+local expr = "v:lua.vim.treesitter.foldexpr()"
+local text = "v:lua.require'azalea.folds'.text()"
+
+local function folds(buf, previous)
+  local deferred = vim.b[buf].azalea_defer_treesitter
   for _, win in ipairs(fn.win_findbuf(buf)) do
     local opts = vim.wo[win][0]
-    if not opts.diff and opts.foldmethod == "manual" then
+    local method = opts.foldmethod
+    -- :edit can reuse a window after the file grew or shrank.
+    local replace = previous and not deferred and method == "indent"
+      or deferred and method == "expr" and opts.foldexpr == expr
+    if not opts.diff and (method == "manual" or replace) then
       opts.foldlevel = 99
-      opts.foldexpr = "v:lua.vim.treesitter.foldexpr()"
-      opts.foldmethod = "expr"
+      if deferred then
+        opts.foldmethod = "indent"
+        if opts.foldtext == text then
+          opts.foldtext = "foldtext()"
+        end
+      else
+        opts.foldexpr = expr
+        if opts.foldtext == "foldtext()" then
+          opts.foldtext = text
+        end
+        opts.foldmethod = "expr"
+      end
     end
   end
 end
@@ -91,8 +120,15 @@ local function start(ev)
     return
   end
   assert(ts.language.add(lang, { path = active .. "/parser/" .. lang .. ".so" }))
-  ts.start(buf, lang)
-  folds(buf)
+  local previous = vim.b[buf].azalea_defer_treesitter
+  local deferred = defer(buf)
+  vim.b[buf].azalea_defer_treesitter = deferred
+  if deferred then
+    ts.stop(buf)
+  else
+    ts.start(buf, lang)
+  end
+  folds(buf, previous)
   for suffix, kind in pairs({ f = "function", c = "class", a = "parameter" }) do
     for prefix, part in pairs({ a = "outer", i = "inner" }) do
       local capture = "@" .. kind .. "." .. part
@@ -131,7 +167,18 @@ function M.setup()
   api.nvim_create_autocmd("BufWinEnter", {
     group = group,
     callback = function(ev)
-      if vim.list_contains(M.languages, vim.bo[ev.buf].filetype) and ts.highlighter.active[ev.buf] then
+      if
+        vim.list_contains(M.languages, vim.bo[ev.buf].filetype)
+        and not vim.b[ev.buf].azalea_plain_read
+        and (ts.highlighter.active[ev.buf] or vim.b[ev.buf].azalea_defer_treesitter)
+      then
+        -- Syntax files have finished loading now. Bound the native
+        -- ccomment search on jumps far from the last view.
+        if vim.b[ev.buf].azalea_defer_treesitter and vim.bo[ev.buf].syntax == vim.bo[ev.buf].filetype then
+          api.nvim_buf_call(ev.buf, function()
+            vim.cmd("syntax sync maxlines=300")
+          end)
+        end
         folds(ev.buf)
       end
     end,

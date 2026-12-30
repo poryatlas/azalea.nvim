@@ -293,6 +293,73 @@ def exercise(home, fd, tmux):
             assert ui["origin"] and not any(state["lines"]), state
 
 
+def exercise_sessions(home, env):
+    config = home / "config" / env["NVIM_APPNAME"] / "lua/azalea/local.lua"
+    config.write_text("return { sessions = { auto_save = true, auto_restore = true } }\n")
+    (home / ".git").mkdir()
+    (home / "manual.txt").write_text("manual\n")
+    (home / "auto.txt").write_text("auto\n")
+    initial = home / "report0"
+
+    def start(args, expected, keys=b""):
+        initial.unlink(missing_ok=True)
+        with terminal(home, [env.get("NVIM_BIN", "nvim"), *args], env, False) as fd:
+            deadline = time.monotonic() + 6
+            output = bytearray()
+            while not initial.exists():
+                assert time.monotonic() < deadline, output[-500:]
+                if select.select([fd], [], [], 0.1)[0]:
+                    output.extend(os.read(fd, 65536))
+            state = json.loads(initial.read_text())
+            assert not state["errors"] and (expected is None or state["lines"] == [expected]), state
+            if keys:
+                os.write(fd, keys)
+
+    # A bare launch uses the most recent session. Explicit arguments win.
+    start([], "", b":edit manual.txt\r ss:edit auto.txt\r")
+    folder = home / "state" / env["NVIM_APPNAME"] / "azalea/sessions"
+    snapshots = list(folder.glob("*.vim"))
+    assert len(snapshots) == 2, snapshots
+    manual = next(path for path in snapshots if not path.name.endswith(".auto.vim"))
+    auto = next(path for path in snapshots if path.name.endswith(".auto.vim"))
+    saved = manual.read_bytes()
+    assert b"manual.txt" in saved and b"auto.txt" not in saved
+    os.utime(manual, (1000, 1000))
+    start([], "auto")
+    start(["-c", "let g:session_test = 1"], "")
+    checkpoint = (auto.stat().st_mtime_ns, auto.read_bytes())
+    start(["manual.txt"], "manual")
+    start(["manual.txt", "auto.txt"], "manual")
+    start(["manual.txt"], "manual", b"ilocal draft\x1b sl")
+    other = home / "extra project"
+    (other / ".git").mkdir(parents=True)
+    (other / "temp.txt").write_text("temp\n")
+    start([str(other / "temp.txt")], "temp")
+    roots = json.loads((folder.parent / "recent.json").read_text())
+    assert roots[:2] == [str(other), str(home)], roots
+    assert len(list(folder.glob("*.vim"))) == 2
+    assert (auto.stat().st_mtime_ns, auto.read_bytes()) == checkpoint
+    assert manual.read_bytes() == saved
+    # A successful manual restore opts a quick visit into session tracking.
+    os.utime(auto, (2000, 2000))
+    start(["auto.txt"], "auto", b" sl")
+    assert auto.stat().st_mtime > 2000 and b"edit manual.txt" in auto.read_bytes()
+    # A newer manual checkpoint wins over an older exit snapshot.
+    start([], "manual", b":edit auto.txt\r")
+    assert b"edit auto.txt" in auto.read_bytes()
+    os.utime(auto, (2000, 2000))
+    os.utime(manual, (2000, 2000))
+    start([], "manual", b":edit auto.txt\r")
+    assert b"edit auto.txt" in auto.read_bytes()
+    os.utime(auto, (2000, 2000))
+    os.utime(manual, (3000, 3000))
+    start([], "manual")
+    start(["."], None, b"q:edit auto.txt\r")
+    assert b"edit auto.txt" in auto.read_bytes() and manual.read_bytes() == saved
+    assert b"$argadd ." not in auto.read_bytes(), "project-tree launch left a directory argument in the session"
+    print("PASS PTY newest session, project launch, temporary visits and explicit restore", flush=True)
+
+
 def run(tmux):
     with tempfile.TemporaryDirectory(prefix="azpty-", dir="/tmp") as directory:
         home = Path(directory)
@@ -316,6 +383,8 @@ def run(tmux):
         command = [env.get("NVIM_BIN", "nvim"), "-i", "NONE"]
         with terminal(home, command, env, tmux) as fd:
             exercise(home, fd, tmux)
+        if not tmux:
+            exercise_sessions(home, env)
         mode = "tmux-256color set-clipboard=on xterm*:clipboard" if tmux else "direct"
         print(f"PASS PTY OSC 52, Devon reflow and terminal prompt NVIM_NOTTYFAST=1 TERM=xterm-256color {mode}", flush=True)
 

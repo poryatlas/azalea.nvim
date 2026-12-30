@@ -26,6 +26,7 @@ function M.setup()
     "largefile",
     "keymaps",
     "autocmds",
+    "changes",
     "sessions",
     "terminal",
   }) do
