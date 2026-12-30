@@ -15,9 +15,17 @@ vim.api.nvim_create_autocmd("VimEnter", {
           for name in pairs(package.loaded) do
             assert(not name:match("^azalea%."), "Unexpected host module " .. name)
           end
-        elseif suite == "git" or suite == "language" or suite == "optional" then
+        elseif
+          vim.tbl_contains(
+            { "git", "language", "optional", "relations", "browser", "workflow", "changes", "projects" },
+            suite
+          )
+        then
           assert(vim.g.azalea_provisioned and vim.env.PATH == vim.env.AZALEA_TEST_PATH)
           dofile(tests .. suite .. "_spec.lua")
+          if suite == "browser" then
+            dofile(tests .. "snippet_spec.lua")
+          end
           assert(vim.env.PATH == vim.env.AZALEA_TEST_PATH and #_G.__azalea_net_attempts == 0)
         elseif suite == "ui" then
           dofile(tests .. "ui_spec.lua")

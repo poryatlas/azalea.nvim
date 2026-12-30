@@ -14,8 +14,11 @@ local function verify()
   assert(vim.g.azalea_provisioned == true, "unprovisioned startup")
   assert(vim.v.vim_did_enter == 1, "VimEnter did not complete")
   assert(vim.v.errmsg == "", vim.v.errmsg)
-  if mode == "oil" then
-    assert(vim.bo.filetype == "oil", "expected oil, got " .. vim.bo.filetype)
+  if mode == "project" or mode == "oil" then
+    assert(
+      vim.bo.filetype == "azalea_project" and not package.loaded.oil,
+      "expected project tree, got " .. vim.bo.filetype
+    )
   elseif mode == "health" then
     check_health()
   else

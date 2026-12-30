@@ -3,7 +3,14 @@ local function defaults()
     icon_style = "ascii",
     autoformat = false,
     largefile = { max_bytes = 1048576, max_lines = 25000 },
+    browser = { layout = "shared", follow = "gentle", sources = {}, kinds = {} },
+    navigation = { gd = "lsp" },
+    completion = { confirm = "ctrl-y" },
+    keyhelp = { auto_popup = false, delay = 400, level = "standard" },
+    sessions = { auto_save = false, auto_restore = false },
     features = {
+      oil = false,
+      window_keys = false,
       mini_ai = false,
       mini_pairs = false,
       mini_tabline = false,
@@ -112,6 +119,66 @@ local function project(key, value)
   M.options.projects[root] = entry
 end
 
+local choices = {
+  ["navigation.gd"] = { "lsp", "native" },
+  ["browser.layout"] = { "shared", "stacked" },
+  ["browser.follow"] = { "gentle", "static", "full" },
+  ["completion.confirm"] = { "ctrl-y", "enter", "tab" },
+  ["keyhelp.level"] = { "minimal", "standard", "extended" },
+}
+
+local function preferences(key, value)
+  local out = M.options[key]
+  for name, setting in pairs(container(value, key)) do
+    local field = key .. "." .. tostring(name)
+    local allowed = choices[field]
+    if field == "browser.kinds" then
+      for ft, kinds in pairs(container(setting, field)) do
+        local valid = nonempty(ft) and type(kinds) == "table" and vim.islist(kinds) and #kinds > 0
+        if valid then
+          for _, kind in ipairs(kinds) do
+            if not nonempty(kind) or (kind ~= "TypeAlias" and not vim.lsp.protocol.SymbolKind[kind]) then
+              valid = false
+              break
+            end
+          end
+        end
+        if valid then
+          out.kinds[ft] = kinds
+        else
+          warn(field .. "." .. tostring(ft), "a nonempty list of symbol kind names")
+        end
+      end
+    elseif field == "browser.sources" then
+      for ft, source in pairs(container(setting, field)) do
+        if nonempty(ft) and (source == "treesitter" or source == "lsp") then
+          out.sources[ft] = source
+        else
+          warn(field .. "." .. tostring(ft), "a filetype with source treesitter or lsp")
+        end
+      end
+    elseif allowed then
+      if vim.tbl_contains(allowed, setting) then
+        out[name] = setting
+      else
+        warn(field, table.concat(allowed, " or "))
+      end
+    elseif
+      field == "keyhelp.delay"
+      and type(setting) == "number"
+      and setting >= 0
+      and setting <= 10000
+      and setting % 1 == 0
+    then
+      out.delay = setting
+    elseif type(out[name]) == "boolean" and type(setting) == "boolean" then
+      out[name] = setting
+    else
+      warn(field, "a supported preference and value")
+    end
+  end
+end
+
 local function apply(profile)
   local out = M.options
   for key, value in pairs(profile) do
@@ -121,6 +188,8 @@ local function apply(profile)
       out.icon_style = value
     elseif key == "autoformat" and type(value) == "boolean" then
       out.autoformat = value
+    elseif key == "browser" or key == "completion" or key == "keyhelp" or key == "sessions" or key == "navigation" then
+      preferences(key, value)
     elseif key == "features" or key == "tools" then
       for name, enabled in pairs(container(value, key)) do
         if out[key][name] ~= nil and type(enabled) == "boolean" then

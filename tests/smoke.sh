@@ -22,9 +22,9 @@ smoke() {
   mode=$1
   case "$mode" in
     startup | health) set -- ;;
-    oil) set -- . ;;
+    project | oil) set -- . ;;
     *)
-      echo "usage: sh tests/smoke.sh [startup|oil|health] ..." >&2
+      echo "usage: sh tests/smoke.sh [startup|project|health] ..." >&2
       exit 1
       ;;
   esac

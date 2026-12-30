@@ -71,21 +71,6 @@ local function picker(method, binary, flags)
   end
 end
 
-local function search_replace()
-  local dir = root.resolve()
-  local rg = resolve("rg", dir)
-  if not rg then
-    return
-  end
-  require("grug-far").open({
-    azaleaRoot = dir,
-    engines = { ripgrep = { path = rg } },
-    enabledEngines = { "ripgrep" },
-    startInInsertMode = false,
-    windowCreationCommand = "vsplit | lcd " .. vim.fn.fnameescape(dir),
-  })
-end
-
 local function configure_replace()
   -- GrugFar 1.6.80's internal probe interpolates the path in a shell and
   -- caches the first version globally. Keep argv and versions project-safe.
@@ -129,7 +114,9 @@ local function configure_replace()
     end
     return result
   end
-  vim.api.nvim_create_user_command("GrugFar", search_replace, { desc = "Replace in project" })
+  vim.api.nvim_create_user_command("GrugFar", function()
+    require("azalea.search").replace()
+  end, { desc = "Replace in project" })
 end
 
 return {
@@ -183,24 +170,29 @@ return {
         picker("files", "fd", "--type f --hidden --exclude .git --color never"),
         { desc = "Find files" }
       )
-      map(
-        "n",
-        "<leader>fg",
-        picker(
-          "live_grep",
-          "rg",
-          "--column --line-number --no-heading --color=always --smart-case --max-columns=4096 -e"
-        ),
-        { desc = "Live grep" }
-      )
+      map("n", "<leader>fg", function()
+        require("azalea.search").open()
+      end, { desc = "Search text" })
+      map("x", "<leader>fg", function()
+        require("azalea.search").selection()
+      end, { desc = "Search selection literally" })
+      map("n", "<leader>fw", function()
+        require("azalea.search").open(vim.fn.expand("<cword>"), true)
+      end, { desc = "Search current word literally" })
+      map("n", "<leader>fh", function()
+        require("azalea.search").resume()
+      end, { desc = "Project search history" })
       map("n", "<leader>fb", picker("buffers"), { desc = "Find buffers" })
       map("n", "<leader>fs", picker("symbols"), { desc = "Find document symbols" })
+      map("n", "<leader>fj", picker("jumps"), { desc = "Find jumps" })
+      map("n", "<leader>fm", picker("marks"), { desc = "Find marks" })
+      map("n", "<leader>fo", picker("oldfiles"), { desc = "Find recent files" })
     end,
   }),
   spec("oil.nvim", {
-    lazy = false,
-    opts = { default_file_explorer = true },
-    keys = {
+    lazy = true,
+    opts = { default_file_explorer = false },
+    keys = require("azalea.config").options.features.oil and {
       {
         "-",
         function()
@@ -208,16 +200,18 @@ return {
         end,
         desc = "Open parent directory",
       },
-    },
+    } or nil,
   }),
   spec("grug-far.nvim", {
     lazy = true,
     cmd = "GrugFar",
     config = configure_replace,
     init = function()
-      vim.keymap.set("n", "<leader>sr", function()
-        vim.cmd.GrugFar()
-      end, { desc = "Replace in project" })
+      for _, key in ipairs({ "<leader>fr", "<leader>sr" }) do
+        vim.keymap.set("n", key, function()
+          vim.cmd.GrugFar()
+        end, { desc = "Replace in project" })
+      end
     end,
   }),
   spec("flash.nvim", {

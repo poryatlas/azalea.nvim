@@ -23,7 +23,7 @@ for name in pairs(options.features) do
     switches[#switches + 1] = name
   end
 end
-assert(#switches == 17)
+assert(#switches == 19)
 for _, name in ipairs(switches) do
   if name ~= "none" then
     assert(vim.fn.writefile({ ("return { features = { %s = true } }"):format(name) }, profile) == 0)

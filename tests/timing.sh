@@ -30,3 +30,4 @@ for run in cold warm; do
 done
 timeout -k 2 15 "$NVIM_BIN" --headless -i NONE -c 'lua dofile(vim.env.AZALEA_ROOT .. "/tests/timing.lua")'
 echo "First file picker result $(cat "$HOME/picker") ms"
+cat "$HOME/browsing"

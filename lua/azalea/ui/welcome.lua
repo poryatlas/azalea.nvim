@@ -3,7 +3,7 @@ local api = vim.api
 local shortcuts = {
   { "Space ff", "Find files" },
   { "Space fg", "Search text" },
-  { "-", "Browse directory" },
+  { "Space e", "Project tree" },
   { "Space ?", "Show shortcuts" },
 }
 

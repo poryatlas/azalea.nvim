@@ -533,7 +533,7 @@ jobs:
             fi
             offline sh tests/treesitter.sh --isolated
             offline python3 tests/pty_osc52_spec.py --isolated
-            offline sh tests/smoke.sh --isolated startup oil health
+            offline sh tests/smoke.sh --isolated startup project health
             offline sh tests/timing.sh --isolated
             echo "Live C/C++ servers and formatters ($nvim_bin)"
             offline sh tests/live.sh

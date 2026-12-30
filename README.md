@@ -41,7 +41,7 @@ The `v0.2` installer verifies `HEAD` SHAs and loadability for all 16 Core reposi
 Azalea.nvim [`v0.2.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.2.0) adds C/C++ intelligence, Git workflows and optional plugins for Linux x86-64. See the [release notes and test results](docs/V0.2_RELEASE.md).
 
 1. **`v0.2` editor.** Azalea uses Neovim 0.12+ and standalone `folke/lazy.nvim` without inheriting a distribution. Defaults include `mouse = ""`, copy-only OSC 52 over SSH, `autoformat = false`, and a large-file reading mode. Tool bindings preserve the global `PATH`. `:checkhealth azalea` checks dependencies with timeouts and starts no daemons.
-2. **Languages and tools.** C/C++ intelligence, Git workflows and all Tier-2 options are available. The opt-in `tools.*` catalog and `install.sh --tools <id>` are planned for `v0.3`. External tools own their credentials and domain logic.
+2. **Reading and editing.** The [development checkout](#readme-reading) adds keyboard navigation, on-demand previews and project search to the C/C++ and Git workflows.
 
 <a name="readme-platforms"></a>
 
@@ -85,6 +85,36 @@ For ccls, replace the project's `cpp_lsp` with `{ server = "ccls", cmd = "/usr/b
 
 Move between hunks with `]c` and `[c`. Use `<Space>hp` to preview a hunk (`Esc` closes it), `<Space>hs` to stage, `<Space>hr` to reset and `<Space>hb` for line blame. Large and plain reads skip hunk signs. Use `:Git` for status, `:Gclog` for history, `:Gdiffsplit HEAD` for a native comparison and `:Git difftool --name-status` to list changes.
 
+<a name="readme-reading"></a>
+
+## Reading code in the v0.3 development checkout
+
+The install example above uses the released `v0.2.0`. In this checkout, `nvim .` opens a read-only Devon tree. Press `l` to expand, `h` to collapse, `Enter` to open and `q` to close. Press `P` to pin the tree or outline and `Tab` to switch between them. Session saves omit sidebars.
+
+| Task | Keys |
+| --- | --- |
+| Browse files or symbols | `<Space>e` opens the project tree. `<Space>co` opens the outline. `<Space>fs` searches symbols. |
+| Read C/C++ | `<Space>ch` switches header and source. `<Space>cz` folds function bodies or restores previous folds with the C/C++ parsers installed. |
+| Follow calls | `<Space>ci` lists callers, `<Space>cu` lists callees and `<Space>cl` resumes the last tree. Expand one branch at a time. |
+| Jump or preview | `gd` uses LSP when available. `<Space>cm` finds implementations. Both jump to a single location and list multiple hits. `<Space>cp` previews a definition. Press again to focus it, even while waiting for the server. `Esc` cancels or closes the preview. |
+| Inspect references | `<Space>cr` groups references by file even for a single hit. Use `p` to toggle preview. In reference and implementation lists, `Alt-q` sends a location or a whole file group to a new Quickfix list. `:colder` returns to the previous list. |
+| Get back to a location | `<Space>fj` searches jumps, `<Space>fm` marks and `<Space>fo` recent files. `Ctrl-O` and `Ctrl-I` keep their native behavior. |
+| Search the project | `<Space>fg` starts a regex search. Visual `<Space>fg` and Normal `<Space>fw` search literally. Use `g/` in the project tree to search a directory. `<Space>fh` recalls up to 30 searches per project for this process. |
+| Preview replacements | `Alt-x` carries the current query, matching mode, directory and filters into Grug Far without writing files. `<Space>fr` or `<Space>sr` starts a fresh preview. |
+| Revisit a project | `<Space>fp` lists recent projects. Use `f` to filter, `Enter` to open the tree, `s` to restore the newest session and `d` to remove only the history entry. |
+| Review disk changes | `<Space>fc` or `:AzaleaChanges` lists unresolved conflicts first. Match the buffer number with `:ls` if two files have the same name. Press `d` for a native diff, then `q` on the disk side to return. `K` keeps the draft without writing. `r` asks before reloading. If a different version arrives during the read, the draft stays read-only for review. `q` leaves conflicts pending. |
+| Find shortcuts | `<Space>?` shows groups. `<Space>fk` searches descriptions. |
+
+In the outline, press `a` for compact or full detail, `p` in the floating view for a source preview and `r` to refresh. Reopening an unchanged outline can reuse the last Tree-sitter result. If a C++ header has an incomplete outline, check `:set filetype?`. Use `:setlocal filetype=cpp` when a `.h` file is detected as C, then reopen the outline. Set `navigation.gd = "native"` to keep Vim's `gd` and use `<Space>cd` for LSP definitions.
+
+With staged parsers, C/C++ files marked `[Large]` use native syntax highlighting and indentation folds once they reach 100,000 lines or 8 MiB. You can edit immediately. `<Space>cz` scans for functions in the background and folds bodies that match the indentation. Press it again during the scan to cancel. Check `:setlocal shiftwidth?` if a body stays open. For fast read-only access, use `:AzaleaPlainRead file`.
+
+In project search, press `Alt-d` to switch directories, `Alt-t` for filename patterns such as `*.cpp *.hpp`, `Alt-h` for hidden files, `Alt-i` for ignored files and `Alt-f` to follow symlinks. `Alt-r` switches between regex and literal matching. `Alt-q` exports selected results to Quickfix. History restores these settings. A new search starts with project defaults.
+
+Auto-save and auto-restore are separate opt-ins. Visiting files directly leaves the project snapshot intact unless you restore a session. A bare interactive start can restore the newest session. `<Space>sl` always loads the manual save.
+
+Set `features.oil = true` in [local settings](docs/PRD.md#local-configuration) to edit directories with `-`. Otherwise `-` retains its Vim motion. The existing plugin lock is unchanged.
+
 <a name="readme-ui"></a>
 
 ## Base UI for Tool Controls
@@ -104,11 +134,11 @@ Azalea pins [`poryatlas/devon.nvim` `v0.2.1`](https://github.com/poryatlas/devon
 
 | Tier | Unique Git repositories | Default |
 | --- | --- | --- |
-| [Core](docs/PRD.md#tier-1) | 16 | Enabled. The 9 pins from `v0.1` are unchanged. `v0.2` adds 7. |
+| [Core](docs/PRD.md#tier-1) | 16 | Installed by default. The 9 pins from `v0.1` are unchanged. `v0.2` adds 7. |
 | [First-class opt-in](docs/PRD.md#tier-2) | 12 | Off. 4 same-repo `mini.nvim` modules are also opt-in. |
 | [External tool catalog](docs/PRD.md#tier-3) | 4 | Off. Native-terminal TUIs and the monorepo packaging pattern add 0 repositories. |
 
-The roadmap covers **32 unique Git plugin repositories**. The current lock covers 28. Tier-2 installation is opt-in. Tier 3 is reserved for `v0.3`. Neovim built-ins, same-repo modules, Tree-sitter parser artifacts, and external CLIs are counted separately. Set `colorscheme`, `icon_style`, `autoformat`, `largefile`, `features.*`, `tools.*`, `toolchains`, `managed`, and `projects` in the gitignored `lua/azalea/local.lua`. See the [local configuration schema](docs/PRD.md#local-configuration).
+The existing matrix covers **32 unique Git plugin repositories**. The current lock covers 28. Tier-2 installation is opt-in. Tier 3 remains outside the v0.3 scope. Neovim built-ins, same-repo modules, Tree-sitter parser artifacts, and external CLIs are counted separately. Configure browsing, completion, key hints, sessions and toolchains in the gitignored `lua/azalea/local.lua`. See the [local configuration schema](docs/PRD.md#local-configuration).
 
 <a name="readme-roadmap"></a>
 
@@ -118,7 +148,7 @@ The roadmap covers **32 unique Git plugin repositories**. The current lock cover
 | --- | --- |
 | [v0.1](docs/ROADMAP.md#v01) | Installer, locked plugins, native editor, Base UI, core editing/navigation, health checks, and CI. |
 | [v0.2](docs/ROADMAP.md#v02) | C/C++ intelligence, separate parser lifecycle, Git workflows, and Tier-2 modules. |
-| [v0.3](docs/ROADMAP.md#v03) | Catalog installer, external frontends and TUIs, and a reference monorepo control client. |
+| [v0.3](docs/ROADMAP.md#v03) | Keyboard navigation, lightweight project browsing, code reading and editing feedback. |
 | [v1.0](docs/ROADMAP.md#v10) | Full multi-language coverage, platform and glibc qualification, calibrated budgets, and stable contracts. |
 | [Future](docs/ROADMAP.md#future) | More platforms and catalog entries, and evaluation of Neovim `ui2` after it leaves experimental status. |
 

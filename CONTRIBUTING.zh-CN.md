@@ -104,7 +104,7 @@ fix(ssh): restore clipboard forwarding
 - 验证 `install.sh` 的暂存及存放在仓库之外的带时间戳 XDG 备份与恢复。修改安装前探测 Neovim 可执行文件兼容性。将选定锁定仓库检出到固定提交（或针对一次性锁文件副本执行 `:Lazy restore`），按原始随附 `lazy-lock.json` 验证每个选定仓库的实际 `HEAD` SHA 和可加载性，允许未启用的 Tier-2 和 Tier-3 条目保持缺失。安装或更新期间严禁运行 `nvim --headless "+Lazy! sync" +qa`。[安装脚本约定](docs/PRD.zh-CN.md#installer-contract)
 - 遵守[插件分层与单一职责约定](docs/PRD.zh-CN.md#local-configuration)。保持 `autoformat = false`，显式绑定可执行文件，保持全局 `PATH`，并默认关闭 Tier-2 和 Tier-3 功能。
 - 遵循 [Base UI 约定](docs/PRD.zh-CN.md#base-ui)。原生控制台组件由 `poryatlas/devon.nvim` 提供，宿主配置位于精简的 `lua/azalea/ui/` 桥接层。使用 [Devon `v0.2.1` 的锁定提交](docs/V0.1_RELEASE.zh-CN.md#devon)，分别在独立环境和 Azalea 中运行同一控制台测试夹具。验证客户端直接加载 Devon，检查 `devon.api_level >= 1`，并通过 `devon.has(...)` 查询所需能力。[工具包设计](docs/UI_TOOLKIT_DESIGN.md)
-- `v0.3` 规划的工具目录采用纯数据并与编辑器核心分离。在验证固定检出 `commit` 后通过经验证的 `subdir` 路径安装单体仓库客户端，凭据和领域逻辑均由外部工具负责。[前端约定](docs/PRD.zh-CN.md#external-tools)
+- 使用锁定版 Devon 和[阅读快捷键](README.zh-CN.md#readme-reading)测试 `v0.3` 的树形导航。外部工具目录保持默认关闭并独立隔离。[前端约定](docs/PRD.zh-CN.md#external-tools)
 
 <a name="contributing-verification"></a>
 
@@ -131,16 +131,24 @@ unshare -rn true && sh tests/run.sh --unit
     NVIM_BIN="$bin" sh tests/run.sh
     NVIM_BIN="$bin" sh tests/treesitter.sh
     NVIM_BIN="$bin" python3 tests/pty_osc52_spec.py
-    NVIM_BIN="$bin" sh tests/smoke.sh startup oil health
+    NVIM_BIN="$bin" sh tests/smoke.sh startup project health
     NVIM_BIN="$bin" sh tests/timing.sh
     NVIM_BIN="$bin" unshare -rn -- sh tests/live.sh
   done
 )
 ```
 
-改动 UI 时，分别检查空白交互启动和 `nvim .`。确认首次按键能收起提示并正常执行原有操作。在没有图标字体的窄终端中检查 `<Space>?`、`Backspace`、`Esc` 和状态行。
+计时脚本测量首次打开项目树和文件预览的耗时，包含预览延迟。提供解析器缓存后，还会测量生成的 C++ 文件的 500 行精简大纲、1,000 行完整大纲、文件未修改时重开大纲，以及 100,000 行 C 文件的首次重绘和跳到末行。记录主机和负载。在终端中首屏出现后立即输入按键，检查是否有延迟出现的卡顿。
+
+在 40 列、12 行的终端内，在浮动大纲按 `p`，确认选中的源码行可见。快速切换预览、关闭并重新打开大纲，检查选中项，再按 `r` 刷新。在服务器返回前连按两次 `<Space>cp`，预期只发一次请求并进入预览。分别在等待期间按 `Esc` 或切换分屏，确认迟到的结果不会抢走焦点。
+
+改动 UI 时，分别检查空白交互启动和 `nvim .`。确认首次按键能收起提示并正常执行原有操作。在没有图标字体的窄终端中检查 `<Space>?`、`Backspace`、`Esc` 和状态行。验证 `nvim .` 打开项目树，未启用 `features.oil` 时 `-` 保留原生移动。
 
 分别在分屏中有未保存文件和存在隐藏草稿时按 `<Space>sl`。确认窗口和选项保持不变，保存后重试。在 `K` 打开的悬浮窗获得焦点前后，分别按 `Esc` 验证关闭行为。切换文件时检查 `[Large]` 标记，在 Oil 中改名后检查相对路径。
+
+启用自动会话后，分别直接打开单个和多个文件，确认快照不变。验证两种存档先后顺序和恢复被阻止的情形。让两份草稿同时发生冲突，在 `<Space>fc` 里用 `j/k` 浏览，关闭 Diff 并取消重载。检查两份草稿和磁盘文件。按字面量搜索 `array[index]`，限定目录和文件名后按 `Alt-x`。确认命中路径一致、文件未改写、Quickfix 历史保留。再用两行选区重复操作，确认换行和缩进都保留。
+
+验证跨项目切换时，先保存第一个项目的两处分屏，再带文件参数启动另一个项目。用 `<Space>fp` 和 `s` 恢复第一个项目。保存、重启后检查 `:ls` 和 `:args` 是否混入其他文件或目录。将终端缩至 40 列，确认可以按缓冲区编号区分两个同名冲突文件。
 
 联网或需要后端认证的测试须显式启用。在拉取请求里记录命令、版本以及通过、失败或不可用的结果。说明检查或版本不可用的原因。
 
@@ -148,7 +156,7 @@ unshare -rn true && sh tests/run.sh --unit
 | --- | --- |
 | 离线无头 | 冒烟与契约检查，包含暂存安装与恢复、锁定插件加载、导航和 Base UI。所有版本均须在 5,000 ms 总时限内等到完整的健康报告。 |
 | PTY / OSC 52 | 通过直连和 tmux 检查复制字节、缓存粘贴、零读取查询、窗口缩放，以及终端提示框输入、回调和焦点恢复。另行记录真实 SSH 传输。 |
-| 实际 LSP / 外部前端 | 记录真实 CMake 项目、clangd、ccls 和 clang-format 的结果。外部前端留给 `v0.3`。 |
+| 实际 LSP / 外部前端 | 记录真实 CMake 项目、clangd、ccls 和 clang-format 的结果。外部前端不在本里程碑范围内。 |
 
 在同一变更中同步更新 `README`、`docs/PRD`、`docs/ROADMAP`、`CONTRIBUTING` 及其 `.zh-CN.md` 对应文档。保持章节顺序、稳定锚点、数字、插件名称和里程碑一致。检查全部相对链接和片段。使用 UTF-8，保留末尾换行，避免多余空白。使用通用示例和占位路径。
 

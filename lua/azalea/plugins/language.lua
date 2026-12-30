@@ -21,6 +21,13 @@ end
 
 local function completion()
   local features = options.features
+  local keymap = { preset = "default" }
+  -- Keep Ctrl-Y/Ctrl-E, native indentation and snippet traversal available.
+  if options.completion.confirm == "enter" then
+    keymap["<CR>"] = { "accept", "fallback" }
+  elseif options.completion.confirm == "tab" then
+    keymap["<Tab>"] = { "accept", "snippet_forward", "fallback" }
+  end
   local sources = {
     providers = {
       snippets = {
@@ -38,10 +45,17 @@ local function completion()
       return vim.bo.buftype == "" and not vim.b.azalea_plain_read and not vim.b.azalea_largefile
     end,
     cmdline = { enabled = false },
+    keymap = keymap,
     fuzzy = { implementation = "lua", prebuilt_binaries = { download = false } },
     sources = sources,
     completion = {
-      documentation = { window = { border = require("azalea.ui.theme").border } },
+      list = { selection = { auto_insert = false } },
+      documentation = {
+        auto_show = true,
+        auto_show_delay_ms = 300,
+        update_delay_ms = 300,
+        window = { border = require("azalea.ui.theme").border, max_width = 72, max_height = 14 },
+      },
       menu = {
         border = require("azalea.ui.theme").border,
         draw = {

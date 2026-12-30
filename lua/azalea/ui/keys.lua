@@ -1,6 +1,9 @@
-local ascii = require("azalea.config").options.icon_style == "ascii"
+local options = require("azalea.config").options
+local ascii = options.icon_style == "ascii"
+local hints = options.keyhelp
 
 return require("azalea.lazy").spec("which-key.nvim", {
+  lazy = not hints.auto_popup,
   cmd = "WhichKey",
   keys = {
     {
@@ -12,7 +15,8 @@ return require("azalea.lazy").spec("which-key.nvim", {
     },
   },
   opts = {
-    triggers = {},
+    delay = hints.delay,
+    triggers = hints.auto_popup and { { "<leader>", mode = "n" } } or {},
     plugins = { marks = false, registers = false, spelling = { enabled = false } },
     -- Label existing prefixes only. WhichKey drops empty groups per buffer.
     spec = {
@@ -25,6 +29,7 @@ return require("azalea.lazy").spec("which-key.nvim", {
       { "<leader>s", group = "Sessions & replace" },
       { "<leader>t", group = "Terminal" },
       { "<leader>u", group = "Undo" },
+      { "<leader>w", group = "Windows" },
     },
     icons = ascii
         and { mappings = false, separator = ">", breadcrumb = ">", ellipsis = "...", keys = { NL = "Enter" } }

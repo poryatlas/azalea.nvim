@@ -14,7 +14,7 @@ Azalea.nvim [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.
 | --- | --- | --- |
 | [v0.1](#v01) | A native-first editor, reversible installer, locked plugins, and Base UI. | Linux x86-64 with glibc |
 | [v0.2](#v02) | C/C++ intelligence, Git workflows, and all Tier-2 opt-ins. | Linux reference target |
-| [v0.3](#v03) | Explicit catalog provisioning, external frontends and TUIs, and a reference monorepo client. | Linux reference target |
+| [v0.3](#v03) | Code reading, project navigation and keyboard help. | Linux reference target |
 | [v1.0](#v10) | Full language coverage, qualified platforms, calibrated budgets, and stable contracts. | Verified Linux and macOS targets |
 | [Future](#future) | Additional platforms, catalog entries, and evaluation of non-experimental `ui2`. | Subject to qualification |
 
@@ -67,22 +67,25 @@ The [v0.2 validation record](../specs/002-v02-editor/quickstart.md) separates of
 
 <a name="v03"></a>
 
-## v0.3 — External Tools and Monorepo Frontends
+## v0.3 — Reading and Navigating Code
 
 <a name="v03-deliverables"></a>
 
 ### Deliverables
 
-- Ship `install.sh --tools <id>` and the decoupled, default-off Tier-3 catalog of 4 repositories. Provision external binaries and checkouts outside the plugin manager's data directory.
-- Integrate `octo.nvim` with explicit `gh_cmd`, `leetcode.nvim` with `:Leet` on an empty session, and `lazygit` through native `:terminal`. Isolate `plenary.nvim` and `nui.nvim` to Tier 3. Only optional `leetcode.nvim` uses `nui.nvim` `0.4.0`.
-- Add a reference monorepo control client under `clients/nvim/` loaded through a verified `dir`. Use Devon directly for tree panes, multilingual tables, and streaming logs. Verify that the client shares the host's styling and progress through the single `devon.setup()` call.
+- Make shortcuts discoverable and keep native navigation available. Make LSP-first `gd` configurable. Show current-line diagnostics and require explicit completion confirmation.
+- Carry search modes and filters into replacement previews and search history. Export to Quickfix only on request.
+- Offer recent projects and separate opt-in session snapshots. Group external change alerts and review conflicting drafts one at a time.
+- Open a read-only project tree or document outline on demand. Offer floating and pinned views, compact or full outlines, bounded source previews, grouped references, call hierarchy exploration and return to the last branch.
+- Keep installation reversible and startup offline. The external catalog, `--tools` and standalone clients are out of scope. Keep existing locks during the transition. Evaluate removing Aerial only after validating the outline and documenting migration.
 
 <a name="v03-exit-criteria"></a>
 
 ### Exit Criteria
 
-- Reject escaping `subdir` paths and symlinks, verify the pinned external checkout `HEAD` commit before mounting `dir`, verify client runtime files and help tags, and run the client independently with its portable dependencies. [Client package contract](PRD.md#req-fe-01)
-- Verify 0 daemons at startup and in `:checkhealth azalea`, bounded health probes, and isolated credentials. Report live frontend checks separately from offline contract tests. [Frontend runtime contract](PRD.md#req-fe-02)
+- Check file and directory startup, optional mappings, unsaved drafts, fold restoration, sidebar exclusion from sessions and cancellation of stale requests. Verify C/C++ navigation with and without a ready language server.
+- Confirm that temporary file visits preserve saved layouts, replacement previews leave files untouched and conflict review never overwrites drafts without confirmation.
+- Measure startup, first preview, outline reopening and large-file navigation including keystrokes just after first redraw. Check long lines and the 40-column layout for visible preview targets and distinguishable same-name conflicts. Verify that switching projects keeps hidden files from the previous project out of new snapshots. Report offline tests, direct and tmux PTY checks, real SSH, and live language servers separately. [Verification policy](PRD.md#req-ops-03)
 
 <a name="v10"></a>
 

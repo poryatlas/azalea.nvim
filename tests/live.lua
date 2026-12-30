@@ -44,6 +44,33 @@ local function check(name, ext, server, args)
   assert(result and not result.err and #result.result > 0, vim.inspect(result))
   print(("%s %s open to first symbols %.1f ms"):format(server, ext, (vim.uv.hrtime() - begin) / 1e6))
 
+  if server == "clangd" then
+    local call, queried = client.request, {}
+    client.request = function(self, method, ...)
+      queried[method] = true
+      return call(self, method, ...)
+    end
+    local usage = assert(vim.fn.getline(2):find("Example", 1, true))
+    api.nvim_win_set_cursor(0, { 2, usage - 1 })
+    assert(vim.fn.maparg("gd", "n", false, true).buffer == 1)
+    api.nvim_feedkeys("gd", "xt", false)
+    assert(vim.wait(3000, function()
+      return vim.fn.line(".") == 1 and vim.fn.expand("<cword>") == "Example"
+    end) and queried["textDocument/definition"], "gd did not jump to the definition")
+    api.nvim_feedkeys(vim.keycode("<C-o>"), "xt", false)
+    assert(vim.fn.line(".") == 2 and vim.fn.col(".") == usage, "failed to return to the use site")
+    print("LSP definition and return passed for " .. ext)
+    local header = root .. "/main.h"
+    assert(vim.fn.writefile({ "int main(void);" }, header) == 0)
+    api.nvim_feedkeys(vim.keycode("<leader>ch"), "xt", false)
+    assert(vim.wait(3000, function()
+      return api.nvim_buf_get_name(0) == header
+    end) and queried["textDocument/switchSourceHeader"])
+    client.request = call
+    vim.cmd.edit(file)
+    print("Source/header switch passed for " .. ext)
+  end
+
   -- The field exists under this name only when the server uses CMake's database.
   api.nvim_win_set_cursor(0, { 2, assert(vim.fn.getline(2):find("AZ_FIELD")) - 1 })
   local found
@@ -79,6 +106,7 @@ local function check(name, ext, server, args)
   )
   vim.cmd("AzaleaPlainRead!")
   assert(vim.b.azalea_plain_read and #vim.lsp.get_clients({ bufnr = 0 }) == 0)
+  assert(vim.fn.maparg("gd", "n") == "", "gd mapping survived LSP detach")
   vim.cmd.enew({ bang = true })
 end
 

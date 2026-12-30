@@ -104,7 +104,7 @@ Keep changes within the [product requirements](docs/PRD.md) and [roadmap](docs/R
 - Verify `install.sh` staging and timestamped XDG backup and restore (stored outside the repository checkout). Probe Neovim executable compatibility before altering the installation. Populate selected locked repositories at their pinned commits (or run `:Lazy restore` against a disposable lock copy), verify every selected `HEAD` SHA and loadability against the original shipped `lazy-lock.json`, and allow unselected Tier-2 and Tier-3 entries to remain absent. Never run `nvim --headless "+Lazy! sync" +qa` during installation or updates. [Installer contract](docs/PRD.md#installer-contract)
 - Preserve the [plugin tiers and single-owner rules](docs/PRD.md#local-configuration). Keep `autoformat = false`, bind executables explicitly without mutating global `PATH`, and keep Tier-2 and Tier-3 features off by default.
 - Follow the [Base UI contract](docs/PRD.md#base-ui). Keep native console components in `poryatlas/devon.nvim` and host configuration in the thin `lua/azalea/ui/` bridge. Run the same console fixture standalone and inside Azalea with [Devon `v0.2.1` at the locked commit](docs/V0.1_RELEASE.md#devon). Verify that clients load Devon directly, check `devon.api_level >= 1`, and query required features with `devon.has(...)`. [Toolkit design](docs/UI_TOOLKIT_DESIGN.md)
-- For `v0.3`, keep the catalog pure data outside editor core. Provision monorepo clients through validated `subdir` paths after verifying the pinned checkout `commit`, and keep credentials and domain logic with the external tool. [Frontend contracts](docs/PRD.md#external-tools)
+- Exercise `v0.3` tree navigation with the pinned Devon version and the [reading shortcuts](README.md#readme-reading). Keep the default-off external catalog isolated. [Frontend contracts](docs/PRD.md#external-tools)
 
 <a name="contributing-verification"></a>
 
@@ -131,16 +131,24 @@ The upgrade test uses Neovim `0.12.6`. Keep the [`v0.1.0` release commit](docs/V
     NVIM_BIN="$bin" sh tests/run.sh
     NVIM_BIN="$bin" sh tests/treesitter.sh
     NVIM_BIN="$bin" python3 tests/pty_osc52_spec.py
-    NVIM_BIN="$bin" sh tests/smoke.sh startup oil health
+    NVIM_BIN="$bin" sh tests/smoke.sh startup project health
     NVIM_BIN="$bin" sh tests/timing.sh
     NVIM_BIN="$bin" unshare -rn -- sh tests/live.sh
   done
 )
 ```
 
-For UI changes, check a blank interactive start and `nvim .` separately. Verify that the first key both dismisses the hints and performs its normal action. In a narrow terminal without an icon font, check `<Space>?`, `Backspace`, `Esc` and the statusline.
+The timing script measures first use of the project tree and file preview, including the preview delay. With staged parsers it also measures a generated C++ outline (500 compact rows, 1,000 full rows, then reopening it unchanged) and the first redraw and last-line jump for a 100,000-line C file. Record the host and load. Check input immediately after the first redraw in a terminal to catch deferred stalls.
+
+At 40 columns and 12 rows, press `p` in a floating outline and check that the selected source line is visible. Toggle the preview, close and reopen the outline quickly. Verify the selection and refresh with `r`. Press `<Space>cp` twice before the server replies. Expect one request and a focused preview. Try `Esc` and switching splits during lookup and check that a late result cannot take focus.
+
+For UI changes, check a blank interactive start and `nvim .` separately. Verify that the first key both dismisses the hints and performs its normal action. In a narrow terminal without an icon font, check `<Space>?`, `Backspace`, `Esc` and the statusline. Verify that `nvim .` opens the project tree and `-` remains a motion unless `features.oil` is enabled.
 
 Try `<Space>sl` with a modified file in a split and with a hidden draft. Check that no windows or options change, then save and retry. Dismiss a `K` hover with `Esc` before and after focusing it. Check `[Large]` when switching files and the relative path after renaming a file in Oil.
+
+With automatic sessions enabled, visit one and then multiple files directly. Check that the snapshot is unchanged. Test both save orders and a blocked restore. Trigger conflicts in two drafts, use `j/k` in `<Space>fc`, close the diff and cancel a reload. Verify both drafts and disk files. Pass a literal `array[index]` search with a directory and filename filter to `Alt-x`. Check matching paths, unchanged files and Quickfix history. Repeat with a two-line selection and confirm indentation survives.
+
+For a project switch, save two splits in one checkout and launch another checkout with explicit files. Restore the first project with `<Space>fp` and `s`. Save, restart and check `:ls` and `:args` for stray files or directory entries. At 40 columns, confirm that two conflicting files with the same basename can be distinguished by buffer number.
 
 Opt in explicitly to live network or authenticated backend tests. Report commands, versions, and pass, fail, or unavailable results in the pull request. Include the reason for unavailable checks or versions.
 
@@ -148,7 +156,7 @@ Opt in explicitly to live network or authenticated backend tests. Report command
 | --- | --- |
 | Offline headless | Smoke and contract checks, including staged install and restore, locked plugin loading, navigation, and Base UI. Wait for the complete health buffer within the 5,000 ms budget on all versions. |
 | PTY / OSC 52 | Check copy bytes, cached paste, absence of read queries, resize and terminal prompt input, completion and focus recovery directly and through tmux. Record real SSH transport separately. |
-| Live LSP / external frontend | Record actual CMake projects, clangd, ccls and clang-format. External frontends are reserved for `v0.3`. |
+| Live LSP / external frontend | Record real CMake projects, clangd, ccls and clang-format. External frontends are outside this milestone. |
 
 Update `README`, `docs/PRD`, `docs/ROADMAP`, and `CONTRIBUTING` with their `.zh-CN.md` counterparts in the same change. Align section order, stable anchors, numbers, plugin names, and milestones. Check all relative links and fragments. Keep UTF-8, final newlines, and clean whitespace. Use generic examples and placeholder paths.
 

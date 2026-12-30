@@ -7,7 +7,10 @@ vim.g.mapleader = " "
 vim.g.maplocalleader = "\\"
 require("azalea.config").load()
 require("azalea.core").setup()
+require("azalea.browser").setup()
 local provisioned = require("azalea.lazy").setup()
 if provisioned then
   require("azalea.ui").setup()
+  require("azalea.relations").setup()
+  require("azalea.reading").setup()
 end
