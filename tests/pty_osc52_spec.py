@@ -648,6 +648,40 @@ def exercise_sessions(home, env):
     print("PASS PTY newest session, project launch, temporary visits and explicit restore", flush=True)
 
 
+def exercise_largefile(home, env):
+    nvim = env.get("NVIM_BIN", "nvim")
+    subprocess.run([nvim, "--headless", "-u", "NONE", "-i", "NONE", "--noplugin", "-l", "scripts/parsers.lua"],
+                   cwd=ROOT, env=env, check=True, timeout=180)
+    fixture = home / "generated.c"
+    fixture.write_text("static const int az_first_row[] = {\n" + "        1,\n" * 99998 + "}; /* az_final_row */\n")
+
+    def wait_for(fd, marker):
+        output = bytearray()
+        deadline = time.monotonic() + 10
+        while marker not in output:
+            assert time.monotonic() < deadline, (marker, output[-500:])
+            if select.select([fd], [], [], 0.1)[0]:
+                output.extend(os.read(fd, 65536))
+
+    # Send the first key on actual screen output, before waiting for any
+    # scheduled VimEnter work. Use the same staged parsers for both runs.
+    for tmux in (False, True):
+        report = home / "jump.json"
+        report.unlink(missing_ok=True)
+        with terminal(home, [nvim, "-i", "NONE", fixture.name], env, tmux) as fd:
+            wait_for(fd, b"az_first_row")
+            start = time.monotonic()
+            os.write(fd, b"G")
+            wait_for(fd, b"az_final_row")
+            elapsed = (time.monotonic() - start) * 1000
+            os.write(fd, b":lua vim.fn.writefile({vim.json.encode({line=vim.fn.line('.'), "
+                         b"deferred=vim.b.azalea_defer_treesitter})}, 'jump.json')\r")
+        state = json.loads(report.read_text())
+        assert state == {"line": 100000, "deferred": True}, state
+        mode = "tmux" if tmux else "direct"
+        print(f"PASS {mode} PTY C first key G to line 100000 in {elapsed:.1f} ms", flush=True)
+
+
 def run(tmux):
     with tempfile.TemporaryDirectory(prefix="azpty-") as directory:
         home = Path(directory)
@@ -665,6 +699,9 @@ def run(tmux):
         subprocess.run([sys.executable, ROOT / "tests/mirrors.py"], env=env, check=True)
         subprocess.run(["sh", ROOT / "install.sh", "--install", "--plugin-cache", env["AZALEA_PLUGIN_CACHE"]],
                        env=env, check=True, timeout=180)
+        # Run before the driver would serialize the entire buffer on VimEnter.
+        if not tmux and env.get("AZALEA_PARSER_CACHE"):
+            exercise_largefile(home, env)
         # Exercise a bare startup. Any -c command suppresses the welcome hints.
         with (home / "config" / env["NVIM_APPNAME"] / "init.lua").open("a") as init:
             init.write("\n" + DRIVER)

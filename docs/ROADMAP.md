@@ -4,7 +4,7 @@
 
 # Azalea.nvim Roadmap
 
-Azalea.nvim [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) was released on 2026-12-27 for Linux x86-64. See the [release record](V0.1_RELEASE.md#release-record) for the tested commit. Azalea.nvim [`v0.2.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.2.0) adds C/C++ and Git workflows on the same platform. See the [v0.2 release record](V0.2_RELEASE.md#release-record). Later milestones describe planned work.
+Azalea.nvim [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) was released on 2026-12-27 for Linux x86-64. See the [release record](V0.1_RELEASE.md#release-record) for the tested commit. Azalea.nvim [`v0.2.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.2.0) adds C/C++ and Git workflows on the same platform. See the [v0.2 release record](V0.2_RELEASE.md#release-record). [`v0.3.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.3.0) adds code reading and project navigation. See the [migration guide](V0.3_RELEASE.md#migration) and [verification results](V0.3_RELEASE.md#release-record). Later milestones describe planned work.
 
 <a name="roadmap-overview"></a>
 

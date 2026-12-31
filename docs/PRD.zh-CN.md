@@ -10,7 +10,7 @@
 
 `poryatlas/azalea.nvim` 得名于城都地区的桧皮镇（Azalea Town），使用[呆呆兽之井图标](../assets/icon.png)。详见[素材来源与说明](../README.zh-CN.md#readme-license)。代码采用 [MIT 许可证](../LICENSE)。Copyright 2026 Pory Atlas。
 
-Azalea [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) 提供可恢复的安装脚本、原生编辑器、9 个锁定的 Core 仓库、Base UI 和 `:checkhealth azalea`。Azalea [`v0.2.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.2.0) 引入 C/C++、Git 和全部 Tier-2 可选功能，Core 仓库增至 16 个。[v0.3 路线图](ROADMAP.zh-CN.md#v03)聚焦导航与代码阅读。
+Azalea [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) 提供可恢复的安装脚本、原生编辑器、9 个锁定的 Core 仓库、Base UI 和 `:checkhealth azalea`。Azalea [`v0.2.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.2.0) 引入 C/C++、Git 和全部 Tier-2 可选功能，Core 仓库增至 16 个。Azalea [`v0.3.0`](V0.3_RELEASE.zh-CN.md) 新增只读项目树、代码导航和分开存储的手动与自动项目会话快照。
 
 1. **原生优先的 Neovim 配置。** 基于 Neovim 0.12+ 和独立的 `folke/lazy.nvim` 从零构建，不继承第三方发行套件。多语言编辑以 C/C++ 为先，提供纯键盘 SSH 操作、显式格式化和工具链绑定、流畅的大文件阅读，以及位于 `lua/azalea/ui/` 的精简 Base UI 宿主桥接层。
 2. **项目导航。** 通过 Devon 树浏览文件或使用 fzf-lua 搜索。按需追踪调用和引用，复用原生跳转和标记。保持显式工具绑定，避免后台扫描。
@@ -51,7 +51,7 @@ API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。将已�
 | `sh install.sh --restore <id>` | 验证备份记录，将记录中的托管 XDG 配置与插件数据目标恢复为原先状态，同时保留实时 XDG 状态与缓存目录。 |
 | `sh install.sh --tools <id>` | 保留的历史提案，不在 v0.3 范围内。当前版本未提供该命令。 |
 
-使用符号链接安装时，先运行 `sh install.sh --check --symlink` 检查检出目录中的配置。离线安装时，通过 `--plugin-cache <dir>` 指定 16 个 Core 及已选 Tier-2 仓库的裸镜像目录。[完整验收](../specs/002-v02-editor/quickstart.md)使用 28 个镜像。
+使用符号链接安装时，先运行 `sh install.sh --check --symlink` 检查检出目录中的配置。离线安装时，通过 `--plugin-cache <dir>` 指定 16 个 Core 及已选 Tier-2 仓库的裸镜像目录。[完整验收](../CONTRIBUTING.zh-CN.md#contributing-verification)使用 28 个镜像。
 
 解析生效的 XDG 路径，例如默认配置目录 `~/.config/nvim`。暂存与验证使用隔离的 XDG 根目录。带时间戳的备份存放在仓库检出目录之外（默认 `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`）。记录受影响路径原本是缺失、目录、普通文件还是符号链接（包括悬空链接），使恢复操作可以还原原来的布局，包括移除安装新增的路径。验证所有恢复目标，保留无关的 XDG 条目。暂存或验证失败时保留当前安装。部署失败时必须保留带时间戳的备份以供恢复。
 
@@ -111,7 +111,7 @@ API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。将已�
 
 #### Tier 1 — Core（16 个仓库）
 
-安装器默认准备全部 Core 仓库，具体启用条件由各自职责与本地设置决定。v0.3 开发版需要显式开启 Oil。第 1–9 个仓库随 `v0.1` 交付，第 10–16 个仓库随 `v0.2` 交付。
+安装器默认准备全部 Core 仓库，具体启用条件由各自职责与本地设置决定。从 `v0.3.0` 起，如需用 `-` 编辑目录，请显式开启 `features.oil`。第 1–9 个仓库随 `v0.1` 交付，第 10–16 个仓库随 `v0.2` 交付。
 
 | 序号 | 仓库 | 职责与配置 |
 | --- | --- | --- |
@@ -279,7 +279,7 @@ return {
 
 ### REQ-TOOL-01
 
-依次检查受信任的项目覆盖、已声明的主机可执行文件和已验证的托管产物。仅在三者均未设置时，只读查找主机 `PATH`。任意一级显式绑定损坏时立即停止解析。将选定的可执行文件和参数直接传给调用方，把环境变更限制在子进程内。保持编辑器的全局 `PATH`。通过 `:checkhealth azalea` 报告缺失或不兼容的命令以及版本或路径漂移。托管二进制在使用前通过平台、ABI 和摘要检查。`v0.2` 仅接受用户事先准备并在受信任配置中声明的产物。不会自动信任 Mason 安装的程序。
+依次检查受信任的项目覆盖、已声明的主机可执行文件和已验证的托管产物。仅在三者均未设置时，只读查找主机 `PATH`。任意一级显式绑定损坏时立即停止解析。将选定的可执行文件和参数直接传给调用方，把环境变更限制在子进程内。保持编辑器的全局 `PATH`。通过 `:checkhealth azalea` 报告缺失或不兼容的命令以及版本或路径漂移。托管二进制在使用前通过平台、ABI 和摘要检查。用户需事先准备产物，并在受信任的配置中声明。不会自动信任 Mason 安装的程序。
 
 托管工具校验通过 LuaJIT FFI 读取主机 glibc 版本，用系统 GNU `sha256sum` 比对可执行文件。平台和最低 glibc 要求取自受信任的本地声明。动态库依赖需另行确认。
 
