@@ -1,14 +1,22 @@
 -- Observe the real transport before any plugin can initialize a client.
 local api, home, path = vim.api, vim.env.HOME, vim.env.PATH
 local start, requests = vim.lsp.rpc.start, {}
+local outgoing_unavailable = false
 vim.lsp.rpc.start = function(cmd, ...)
   local rpc = start(cmd, ...)
   local request = rpc.request
-  rpc.request = function(method, params, ...)
+  rpc.request = function(method, params, handler, ...)
     if method == "initialize" then
       requests[#requests + 1] = { cmd = cmd, capabilities = vim.deepcopy(params.capabilities) }
+    elseif method == "callHierarchy/outgoingCalls" then
+      -- clangd 18 advertises call hierarchy but only implements incoming calls.
+      local reply = handler
+      handler = function(err, ...)
+        outgoing_unavailable = err and err.code == vim.lsp.protocol.ErrorCodes.MethodNotFound
+        return reply(err, ...)
+      end
     end
-    return request(method, params, ...)
+    return request(method, params, handler, ...)
   end
   return rpc
 end
@@ -110,6 +118,87 @@ local function check(name, ext, server, args)
   vim.cmd.enew({ bang = true })
 end
 
+local function navigation()
+  local root = home .. "/Cpp [1]/"
+  vim.cmd.edit(root .. "first.cpp")
+  local origin, source = api.nvim_get_current_win(), api.nvim_get_current_buf()
+  api.nvim_win_set_cursor(0, { 2, assert(vim.fn.getline(2):find("leaf")) - 1 })
+
+  -- The second translation unit is never opened. Wait for clangd to index it
+  -- before exercising the mappings, without assuming a particular result order.
+  local indexed, deadline = false, vim.uv.hrtime() + 15e9
+  repeat
+    local client = vim.lsp.get_clients({ bufnr = 0, name = "clangd" })[1]
+    if client then
+      local params = vim.lsp.util.make_position_params(origin, client.offset_encoding)
+      params.context = { includeDeclaration = false }
+      local refs = client:request_sync("textDocument/references", params, 2000, 0)
+      for _, ref in ipairs(refs and refs.result or {}) do
+        if vim.uri_to_fname(ref.uri) == root .. "second.cpp" then
+          indexed = true
+        end
+      end
+    end
+    if not indexed then
+      vim.wait(100)
+    end
+  until indexed or vim.uv.hrtime() >= deadline
+  assert(indexed, "clangd did not index the second caller")
+
+  local function keys(seq)
+    api.nvim_feedkeys(vim.keycode(seq), "mx", false)
+  end
+  local function preview()
+    for _, win in ipairs(api.nvim_list_wins()) do
+      local buf = api.nvim_win_get_buf(win)
+      if vim.bo[buf].filetype == "azalea_definition" then
+        return api.nvim_buf_get_lines(buf, 0, 1, false)[1]
+      end
+    end
+  end
+  keys("<leader>cp")
+  assert(
+    vim.wait(5000, function()
+      return (preview() or ""):find("inline int leaf", 1, true)
+    end),
+    "missing definition preview from shared.hpp"
+  )
+  assert(api.nvim_get_current_win() == origin and api.nvim_get_current_buf() == source)
+  assert(vim.fn.bufloaded(root .. "shared.hpp") == 0, "preview loaded the header")
+  keys("<Esc>")
+  assert(
+    vim.wait(1000, function()
+      return not preview()
+    end),
+    "definition preview stayed open"
+  )
+
+  local function tree(key, first, second)
+    keys("<leader>c" .. key)
+    assert(
+      vim.wait(5000, function()
+        if vim.bo.filetype == "azalea_relations" then
+          local rows = table.concat(api.nvim_buf_get_lines(0, 0, -1, false), "\n")
+          return rows:find(first, 1, true) and (rows:find(second, 1, true) or key == "u" and outgoing_unavailable)
+        end
+      end),
+      "incomplete relationship view for <leader>c" .. key
+    )
+    if key == "r" then
+      assert(vim.fn.line("$") == 2, "expected one collapsed reference group per file")
+    end
+    keys("q")
+    assert(api.nvim_get_current_win() == origin and api.nvim_get_current_buf() == source)
+  end
+  tree("r", "first.cpp", "second.cpp")
+  tree("i", "call_first", "call_second")
+  tree("l", "call_first", "call_second")
+  api.nvim_win_set_cursor(0, { 2, assert(vim.fn.getline(2):find("call_first")) - 1 })
+  tree("u", "call_first", "leaf")
+  print("Cross-file preview, grouped references, incoming calls and resume passed")
+  print(outgoing_unavailable and "UNAVAILABLE clangd outgoing calls" or "Outgoing calls passed")
+end
+
 local function drain()
   local drained = false
   vim.schedule(function()
@@ -205,6 +294,7 @@ local function run()
   else
     check("C project", "c", "clangd", {})
     check("Cpp [1]", "cpp", "clangd", { "--compile-commands-dir=" .. home .. "/outside build" })
+    navigation()
     if vim.fn.executable("ccls") == 1 then
       check("alternate", "cpp", "ccls", { "-v=-2" })
     end

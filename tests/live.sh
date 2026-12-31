@@ -36,6 +36,11 @@ EOF
 namespace model { struct Example { int AZ_FIELD; }; }
 int main(){model::Example value{0};return value.AZ_FIELD;}
 EOF
+    echo 'target_sources(example PRIVATE first.cpp second.cpp)' >>"$src/CMakeLists.txt"
+    echo 'inline int leaf(int x) { return x + 1; }' >"$src/shared.hpp"
+    for caller in first second; do
+      printf '#include "shared.hpp"\nint call_%s() { return leaf(1); }\n' "$caller" >"$src/$caller.cpp"
+    done
   else
     cat >"$src/main.c" <<'EOF'
 struct Example { int AZ_FIELD; };
