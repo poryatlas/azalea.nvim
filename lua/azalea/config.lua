@@ -1,6 +1,7 @@
 local function defaults()
   return {
     icon_style = "ascii",
+    statusline = { style = "powerline" },
     autoformat = false,
     largefile = { max_bytes = 1048576, max_lines = 25000 },
     browser = { layout = "shared", follow = "gentle", sources = {}, kinds = {} },
@@ -120,6 +121,7 @@ local function project(key, value)
 end
 
 local choices = {
+  ["statusline.style"] = { "powerline", "slant", "bubbles", "blocks" },
   ["navigation.gd"] = { "lsp", "native" },
   ["browser.layout"] = { "shared", "stacked" },
   ["browser.follow"] = { "gentle", "static", "full" },
@@ -188,7 +190,14 @@ local function apply(profile)
       out.icon_style = value
     elseif key == "autoformat" and type(value) == "boolean" then
       out.autoformat = value
-    elseif key == "browser" or key == "completion" or key == "keyhelp" or key == "sessions" or key == "navigation" then
+    elseif
+      key == "browser"
+      or key == "completion"
+      or key == "keyhelp"
+      or key == "sessions"
+      or key == "navigation"
+      or key == "statusline"
+    then
       preferences(key, value)
     elseif key == "features" or key == "tools" then
       for name, enabled in pairs(container(value, key)) do

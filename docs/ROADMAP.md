@@ -53,7 +53,7 @@ To reproduce `v0.1.0`, use the tagged checkout and follow its [validation guide]
 - Pin `nvim-treesitter` and its text objects on `main`. Stage compatible parsers and queries independently of the editor, so editing has zero `tree-sitter-cli` runtime requirement.
 - Add native `vim.lsp.config` and `vim.lsp.enable` with `nvim-lspconfig`, `blink.cmp` capabilities before the first LSP initialization, and explicit formatting through `conform.nvim`. Default to `clangd`, with project opt-in to `ccls -v=-2`, and keep `autoformat = false`.
 - Add `gitsigns.nvim` for buffer hunks and `vim-fugitive` for repository workflows. Ship all Tier-2 opt-ins, **12 repositories and 4 same-repo `mini.nvim` modules**, with all flags off by default.
-- Show centered shortcut hints on blank interactive startup, group project shortcuts by task and simplify the statusline on narrow screens. Keep the default UI usable without an icon font.
+- Show centered shortcut hints on blank interactive startup, group project shortcuts by task and keep the statusline's information hierarchy readable in narrow windows and 256-color terminals. Keep the default UI usable without an icon font.
 - Cancel session loading when there are unsaved edits to preserve drafts and window layout. Support `Esc` in LSP hovers and keep the large-file indicator and renamed files identifiable in narrow windows.
 
 <a name="v02-exit-criteria"></a>
@@ -78,6 +78,7 @@ The [v0.2 validation record](../specs/002-v02-editor/quickstart.md) separates of
 - Offer recent projects and separate opt-in session snapshots. Group external change alerts and review conflicting drafts one at a time.
 - Open a read-only project tree or document outline on demand. Offer floating and pinned views, compact or full outlines, bounded source previews, grouped references, call hierarchy exploration and return to the last branch.
 - Keep installation reversible and startup offline. The external catalog, `--tools` and standalone clients are out of scope. Keep existing locks during the transition. Evaluate removing Aerial only after validating the outline and documenting migration.
+- Refine the responsive welcome artwork and three-level statusline. Preserve readable mode colors in 256-color terminals and offer four optional Nerd Font styles while keeping the default UI usable without an icon font.
 
 <a name="v03-exit-criteria"></a>
 

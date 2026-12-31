@@ -78,7 +78,7 @@ API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。将已�
 | 全局 `vim.ui.input` 与 `vim.ui.select` | 使用 Core 的 `mini.input` 提供全局浮动 `vim.ui.input` 输入（等待用户提交期间保持编辑器事件和后台子进程日志持续输出）。以 `{ no_hide = true }` 注册 Core 的 `fzf-lua`，使 Escape 恰好回调一次 `(nil, nil)`。两个适配器均不新增仓库。 |
 | 通知与进度 | Devon 将一次性消息委托给配置的通知渲染器，并按键跟踪并发进度。单行 `mini.statusline` 段显示最近更新的条目及其他活动条目的数量。此段显示 LSP 和工具操作进度，并转义字面 `%`。`mini.statusline.section_lsp()` 只显示已附加的客户端数量。可选的 `mini.notify` 使用紧凑无边框样式，并设 `lsp_progress.enable = false`，以避免同名客户端的进度令牌冲突。 |
 
-窄屏下精简状态行，保留易于辨认的 Oil、Aerial、Git 索引和共享终端标识。常规文件预留一列符号，避免诊断或 Git 标记出现时正文横移。使用 Catppuccin 时提高补全选中项的对比度。
+窄屏下精简状态行，保留易于辨认的 Oil、Aerial、Git 索引和共享终端标识。常规文件预留一列符号，避免诊断或 Git 标记出现时正文横移。使用 Catppuccin 时提高补全选中项的对比度。欢迎页使用无斜体的标准 Unicode 图案，展示花树、Azalea 字标和石井，提供显示宽度安全的 ASCII 回退，并保持背景透明。在真彩色和 256 色终端中，即使 `background` 与实际配色不一致，也应从当前配色方案生成三层状态行底色和清晰可读的语义标记，包括模式颜色。显式设置状态行背景，避免继承反显属性。平直样式和相连样式（`powerline`、`slant`、`blocks`）保持底色连贯，`bubbles` 则在色块之间留出间隙，露出画布底色。文件名和状态标记优先于长 Git 分支名和符号上下文等次要信息。
 
 大文件模式显示 `[Large]`，与只读标志分开。窗口工作目录内的文件使用相对路径，Oil 改名后也遵守此规则，窄分屏中只显示文件名。可在源窗口或悬浮窗内按 `Esc` 关闭 LSP 悬浮文档，保留用户已有的按键映射。
 
@@ -187,6 +187,7 @@ API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。将已�
 | --- | --- |
 | `colorscheme` | 默认未设置（确认真彩色终端后默认使用 `catppuccin-mocha`）。选择任意 `catppuccin*` 变体时保持 Core 的 Catppuccin 插件启用并遵守真彩色门控；选择非 Catppuccin 配色时禁用 Core 的 Catppuccin 插件规格并应用指定配色。 |
 | `icon_style` | 默认 `"ascii"`，可显式选择 `"glyph"`。 |
+| `statusline.style` | 默认 `"powerline"`。设置 `icon_style = "glyph"` 时可选 `"powerline"`、`"slant"`、`"bubbles"` 或 `"blocks"`。ASCII 模式始终使用平直色块。无效值产生警告并回退到默认值。 |
 | `autoformat` | 默认 `false`。仅显式启用后，才在保存普通可写 C/C++ 文件前格式化。跳过大文件和纯文本阅读。 |
 | `largefile` | 可选阈值表 `{ max_bytes = 1048576, max_lines = 25000 }`（1 MiB 或 25,000 行，含边界），控制自动大文件阅读分级。 |
 | `features.*` | 默认均为 `false`。包括 12 个可选仓库、4 个同仓模块、`osc52_bidirectional`、`oil` 和 `window_keys`。窗口增强增加普通模式 `Ctrl-H/J/K/L`、`<leader>-`、`<leader>\|` 和 `<leader>we`。 |
@@ -205,6 +206,7 @@ API 最低要求为 **Neovim >= 0.12.0**，参考版本为 **0.12.6**。将已�
 return {
   colorscheme = nil,
   icon_style = "ascii",
+  statusline = { style = "powerline" },
   autoformat = false,
   largefile = {
     max_bytes = 1048576,

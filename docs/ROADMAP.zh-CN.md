@@ -53,7 +53,7 @@ Azalea.nvim [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.
 - 固定 `nvim-treesitter` 及其文本对象的 `main` 版本。独立于编辑器暂存兼容的解析器和查询，使编辑时无需 `tree-sitter-cli`。
 - 通过 `nvim-lspconfig` 使用原生 `vim.lsp.config` 与 `vim.lsp.enable`，首次 LSP 初始化前注册 `blink.cmp` 补全能力，并通过 `conform.nvim` 显式格式化。默认用 `clangd`，项目可显式启用 `ccls -v=-2`，并保持 `autoformat = false`。
 - 使用 `gitsigns.nvim` 处理缓冲区变更块，使用 `vim-fugitive` 处理仓库工作流。交付全部 Tier-2 可选模块，即 **12 个仓库和 4 个同仓 `mini.nvim` 模块**，默认关闭所有开关。
-- 空白交互启动时居中显示快捷键提示，按用途对项目快捷键分组，在窄屏上精简状态行。默认界面无需图标字体。
+- 空白交互启动时居中显示快捷键提示，按用途对项目快捷键分组，让状态行的信息层次在窄窗口和 256 色终端中清晰可辨。默认界面无需图标字体。
 - 有未保存修改时取消会话加载，保留草稿和窗口布局。LSP 悬浮文档支持用 `Esc` 关闭，窄窗口中也能辨认大文件标记和改名后的文件。
 
 <a name="v02-exit-criteria"></a>
@@ -78,6 +78,7 @@ Azalea.nvim [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.
 - 提供最近项目列表和可选的独立会话快照。合并外部变化提醒，逐个审查有冲突的草稿。
 - 按需打开只读项目树或符号大纲。支持浮窗与固定侧栏、精简或完整大纲、限制资源用量的预览、按文件分组的引用、逐层浏览调用关系和返回上次分支。
 - 保留可恢复安装和离线启动。外部工具目录、`--tools` 和独立客户端不在本版范围内。过渡期保持现有锁定版本，待大纲验收并提供迁移说明后再移除 Aerial。
+- 优化响应式欢迎页图案与三层状态行。在 256 色终端中保留清晰可辨的模式颜色，提供四种可选 Nerd Font 样式，默认界面无需图标字体。
 
 <a name="v03-exit-criteria"></a>
 

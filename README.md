@@ -119,7 +119,7 @@ Set `features.oil = true` in [local settings](docs/PRD.md#local-configuration) t
 
 ## Base UI for Tool Controls
 
-In `v0.2`, start `nvim` with no file or directory to see centered shortcut hints. The first keystroke dismisses them without modifying the buffer. The default ASCII labels need no icon font.
+Start `nvim` without a file or directory to see the centered Azalea wordmark, flowering tree and stone well artwork, and shortcut hints. The first key dismisses the welcome screen and performs its usual action. The artwork uses standard Unicode with an ASCII fallback. Default statusline labels need no icon font. The statusline prioritizes filenames and flags, shortens long Git branches, and adapts to narrow windows. With `icon_style = "glyph"`, choose `powerline` (default), `slant`, `bubbles`, or `blocks` in `statusline.style`.
 
 - Press `<Space>?` for project shortcuts grouped by task. Use `Backspace` to go up one level and `Esc` to close. Run `:WhichKey` for the full list.
 - Save the project session with `<Space>ss` and restore it with `<Space>sl`. If a buffer has unsaved changes, Azalea names it and keeps the current layout. Save your work and try again.
