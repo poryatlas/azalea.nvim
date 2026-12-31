@@ -110,17 +110,17 @@ Keep changes within the [product requirements](docs/PRD.md) and [roadmap](docs/R
 
 ## Verification and Bilingual Documentation
 
-To reproduce the `v0.1.0` tests, use the [tagged commit and lockfile digest](docs/V0.1_RELEASE.md#release-record). For `v0.2.0`, verify the [release tag and lockfile digest](docs/V0.2_RELEASE.md#release-record), then follow the [CI workflow](.github/workflows/ci.yml). From the repository root, run `stylua --check .` with StyLua 2.1.0 and two-space indentation. Run `sh -n` separately on `install.sh`, each `tests/*.sh` script and each POSIX hook. Unit tests need Neovim and Linux network namespaces and can run without plugin mirrors.
+To reproduce a release, verify its tag and lockfile digest ([v0.1.0](docs/V0.1_RELEASE.md#release-record), [v0.2.0](docs/V0.2_RELEASE.md#release-record), [v0.3.0](docs/V0.3_RELEASE.md#release-record)). Use the [CI workflow](.github/workflows/ci.yml) from that checkout. From the repository root, run `stylua --check .` with StyLua 2.1.0 and two-space indentation. Run `sh -n` separately on `install.sh`, each `tests/*.sh` script and each POSIX hook. Unit tests need Neovim and Linux network namespaces and can run without plugin mirrors.
 
 ```sh
 unshare -rn true && sh tests/run.sh --unit
 ```
 
-For full verification, follow the [acceptance guide](specs/002-v02-editor/quickstart.md). Set `NVIM_0120`, `NVIM_0126` and `NVIM_0130` to absolute paths for Neovim `0.12.0` (minimum), `0.12.6` (reference) and `0.13.0` (compatibility). Export `AZALEA_PLUGIN_CACHE` as an absolute directory outside the checkout containing 28 bare mirrors named `<name>.git`. The installer also reads this variable. For optional online preparation, select a new cache path with an existing parent and run `"$NVIM_0120" --headless -u NONE -i NONE --noplugin -l tests/prepare.lua` separately. The tests isolate `NVIM_APPNAME` and XDG roots and check post-`VimEnter` behavior offline.
+For full verification, set `NVIM_0120`, `NVIM_0126` and `NVIM_0130` to absolute paths for Neovim `0.12.0` (minimum), `0.12.6` (reference) and `0.13.0` (compatibility). Export `AZALEA_PLUGIN_CACHE` as an absolute directory outside the checkout containing 28 bare mirrors named `<name>.git`. The installer also reads this variable. For optional online preparation, select a new cache path with an existing parent and run `"$NVIM_0120" --headless -u NONE -i NONE --noplugin -l tests/prepare.lua` separately. The tests isolate `NVIM_APPNAME` and XDG roots and check post-`VimEnter` behavior offline.
 
 Also export `AZALEA_PARSER_CACHE` as a new absolute directory outside the checkout. With network access run `"$NVIM_0120" --headless -u NONE -i NONE --noplugin -l scripts/parsers.lua --prepare` once. Building parsers requires tar and a C compiler. Live projects need CMake, C/C++ compilers, clangd and clang-format. Install ccls and ShellCheck for the additional scenarios.
 
-The upgrade test uses Neovim `0.12.6`. Keep the [`v0.1.0` release commit](docs/V0.1_RELEASE.md#release-record) in the local Git history so the test can export the original installer offline.
+The upgrade test uses Neovim `0.12.6`. Keep both the [v0.1.0](docs/V0.1_RELEASE.md#release-record) and [v0.2.0](docs/V0.2_RELEASE.md#release-record) commits in local Git history. The test exports each installer offline, checks rollback and verifies that a v0.2 profile and two-window session survive the change from Oil to the project tree.
 
 ```sh
 (
@@ -138,7 +138,7 @@ The upgrade test uses Neovim `0.12.6`. Keep the [`v0.1.0` release commit](docs/V
 )
 ```
 
-The timing script measures first use of the project tree and file preview, including the preview delay. With staged parsers it also measures a generated C++ outline (500 compact rows, 1,000 full rows, then reopening it unchanged) and the first redraw and last-line jump for a 100,000-line C file. Record the host and load. Check input immediately after the first redraw in a terminal to catch deferred stalls.
+The timing script measures first use of the project tree and file preview, including the preview delay. With staged parsers it also measures a generated C++ outline (500 compact rows, 1,000 full rows, then reopening it unchanged) and the first redraw and last-line jump for a 100,000-line C file. Record the host and load. With `AZALEA_PARSER_CACHE` set, the PTY suite sends `G` as soon as the first line appears and measures time to the last line directly and through tmux. The live suite checks cross-file definition previews, grouped references and calls. Record unavailable call directions separately.
 
 At 40 columns and 12 rows, press `p` in a floating outline and check that the selected source line is visible. Toggle the preview, close and reopen the outline quickly. Verify the selection and refresh with `r`. Press `<Space>cp` twice before the server replies. Expect one request and a focused preview. Try `Esc` and switching splits during lookup and check that a late result cannot take focus.
 

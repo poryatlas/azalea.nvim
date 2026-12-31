@@ -10,7 +10,7 @@
 
 `poryatlas/azalea.nvim` takes its name from Azalea Town in Johto. The [icon](../assets/icon.png) depicts Slowpoke Well. See the [artwork credits](../README.md#readme-license). The code is licensed under the [MIT License](../LICENSE). Copyright 2026 Pory Atlas.
 
-Azalea [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) includes the reversible installer, native editor, 9 locked Core repositories, Base UI and `:checkhealth azalea`. Azalea [`v0.2.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.2.0) adds C/C++, Git and all Tier-2 options, bringing the Core count to 16. The [v0.3 roadmap](ROADMAP.md#v03) focuses on navigation and code reading.
+Azalea [`v0.1.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.1.0) includes the reversible installer, native editor, 9 locked Core repositories, Base UI and `:checkhealth azalea`. Azalea [`v0.2.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.2.0) adds C/C++, Git and all Tier-2 options, bringing the Core count to 16. Azalea [`v0.3.0`](V0.3_RELEASE.md) adds a read-only project tree, code navigation and project sessions with separate manual and automatic snapshots.
 
 1. **Native-first Neovim configuration.** Build from scratch on Neovim 0.12+ and standalone `folke/lazy.nvim`, with zero inheritance from third-party distributions. Prioritize C/C++ in a multi-language editor with keyboard-only SSH, explicit formatting and toolchain bindings, responsive large-file reading, and a thin Base UI host bridge in `lua/azalea/ui/`.
 2. **Project navigation.** Open files through a Devon tree or search with fzf-lua. Follow calls and references on demand. Reuse native jumps and marks. Keep tool bindings explicit and avoid background scans.
@@ -51,7 +51,7 @@ The API floor is **Neovim >= 0.12.0** and the reference version is **0.12.6**. K
 | `sh install.sh --restore <id>` | Validate the backup record and restore the recorded managed XDG config and plugin data destinations to their prior state while preserving live XDG state and cache. |
 | `sh install.sh --tools <id>` | Reserved proposal outside v0.3. This checkout does not provide this command. |
 
-For a symlink install, run `sh install.sh --check --symlink` first to validate the checkout profile. For offline installation, pass `--plugin-cache <dir>` with bare mirrors for 16 Core repositories and any selected Tier-2 repositories. [Full validation](../specs/002-v02-editor/quickstart.md) uses all 28 mirrors.
+For a symlink install, run `sh install.sh --check --symlink` first to validate the checkout profile. For offline installation, pass `--plugin-cache <dir>` with bare mirrors for 16 Core repositories and any selected Tier-2 repositories. [Full validation](../CONTRIBUTING.md#contributing-verification) uses all 28 mirrors.
 
 Resolve the effective XDG paths, such as `~/.config/nvim` for the default config location. Stage and verify with isolated XDG roots. Store timestamped backups outside the repository checkout (default `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`). Record whether each affected path was absent, a directory, a regular file, or a symlink (including a dangling link) so restore can recover the prior layout, including removing paths the installation created. Validate all restore destinations and preserve unrelated XDG entries. A staging or verification failure leaves the current installation intact. A failed publication must leave the timestamped backup available for recovery.
 
@@ -111,7 +111,7 @@ Count only unique Git plugin repositories. The matrix contains **16 Core + 12 Ti
 
 #### Tier 1 — Core (16 repositories)
 
-The installer provisions all Core repositories. Activation depends on their roles and local settings. Oil requires an explicit opt-in in the v0.3 development version. Repositories 1–9 ship in `v0.1` and repositories 10–16 follow in `v0.2`.
+The installer provisions all Core repositories. Activation depends on their roles and local settings. As of `v0.3.0`, enable `features.oil` explicitly to edit directories with `-`. Repositories 1–9 ship in `v0.1` and repositories 10–16 follow in `v0.2`.
 
 | # | Repository | Role and configuration |
 | --- | --- | --- |
@@ -279,7 +279,7 @@ return {
 
 ### REQ-TOOL-01
 
-Check the trusted project override, then the declared host executable, then the verified managed artifact. Use read-only host `PATH` discovery only when all three are unset. A broken explicit binding at any level stops resolution. Pass the selected executable and arguments directly to the consumer, and scope any environment changes to the subprocess. Keep the editor's global `PATH` intact. Report missing or incompatible commands and drift through `:checkhealth azalea`. Verify managed binaries by platform, ABI, and digest before use. In `v0.2`, users prepare artifacts separately and declare them in a trusted profile. Mason installations do not gain trust automatically.
+Check the trusted project override, then the declared host executable, then the verified managed artifact. Use read-only host `PATH` discovery only when all three are unset. A broken explicit binding at any level stops resolution. Pass the selected executable and arguments directly to the consumer, and scope any environment changes to the subprocess. Keep the editor's global `PATH` intact. Report missing or incompatible commands and drift through `:checkhealth azalea`. Verify managed binaries by platform, ABI, and digest before use. Users prepare artifacts separately and declare them in a trusted profile. Mason installations do not gain trust automatically.
 
 Managed tool verification reads the host glibc version through LuaJIT FFI and checks the executable with the system GNU `sha256sum`. Platform and minimum glibc requirements come from the trusted local record. Check additional shared library dependencies separately.
 

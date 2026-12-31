@@ -10,20 +10,20 @@
 
 ## Installation and Restore
 
-On Linux x86-64, use Neovim `>= 0.12.0`, Git `>= 2.17`, `flock`, GNU coreutils, `find`, `awk`, `rg`, `fd`, and `fzf >= 0.36.0`. Run these commands outside your Neovim configuration and plugin directories. The separate app name `azalea-v02` keeps your default `nvim` configuration and the [`v0.1.0` installation](docs/V0.1_RELEASE.md#release-record) under `azalea` intact. Installation fetches plugins from GitHub by default. For offline installation, supply [local mirrors](CONTRIBUTING.md#contributing-verification).
+On Linux x86-64, use Neovim `>= 0.12.0`, Git `>= 2.17`, `flock`, GNU coreutils, `find`, `awk`, `rg`, `fd`, and `fzf >= 0.36.0`. Run these commands outside your Neovim configuration and plugin directories. The example uses `azalea-v03` so you can keep your existing `nvim`, `azalea` and `azalea-v02` profiles. Installation fetches plugins from GitHub by default. For offline installation, supply [local mirrors](CONTRIBUTING.md#contributing-verification).
 
-To upgrade a copy installation in place, close the old instance and substitute its app name for `azalea-v02` throughout. The installer backs up the configuration and plugins it replaces. Keep the printed restore command. See [upgrade and rollback](docs/V0.2_RELEASE.md#upgrade) for details.
+To upgrade a copy installation in place, close the old instance and substitute its app name for `azalea-v03` throughout. The installer backs up the configuration and plugins it replaces. Keep the printed restore command. See [upgrade and rollback](docs/V0.3_RELEASE.md#upgrade) for details.
 
 ```sh
-git clone --branch v0.2.0 --single-branch https://github.com/poryatlas/azalea.nvim.git azalea.nvim-v0.2.0 &&
-  cd ./azalea.nvim-v0.2.0 &&
-  export NVIM_APPNAME=azalea-v02 &&
+git clone --branch v0.3.0 --single-branch https://github.com/poryatlas/azalea.nvim.git azalea.nvim-v0.3.0 &&
+  cd ./azalea.nvim-v0.3.0 &&
+  export NVIM_APPNAME=azalea-v03 &&
   sh install.sh --check &&
   sh install.sh --install &&
   nvim .
 ```
 
-Neovim opens the checkout in Oil. In a new terminal, run `NVIM_APPNAME=azalea-v02 nvim .` to browse the current directory. Run `:checkhealth azalea` inside Neovim. Press `<Space>?` for key mappings, `<Space>ff` to find files, or `<Space>fg` to search text.
+Neovim opens a read-only project tree. Press `l` to expand a directory and `Enter` to edit a file. In a new terminal, run `NVIM_APPNAME=azalea-v03 nvim .` to browse the current directory. Run `:checkhealth azalea` inside Neovim. Press `<Space>?` for key mappings, `<Space>ff` to find files, or `<Space>fg` to search text.
 
 | Invocation | Behavior |
 | --- | --- |
@@ -32,16 +32,16 @@ Neovim opens the checkout in Oil. In a new terminal, run `NVIM_APPNAME=azalea-v0
 | `sh install.sh --install --symlink` | Link the configuration to this checkout and use its local settings. Check this mode first with `sh install.sh --check --symlink`. |
 | `sh install.sh --restore <id>` | Use the restore command printed at installation with the same backup root to recover the recorded configuration and plugins. |
 
-The `v0.2` installer verifies `HEAD` SHAs and loadability for all 16 Core repositories and the selected Tier-2 repositories against the read-only `lazy-lock.json` in staging. It then backs up the affected XDG configuration and plugin directories outside the checkout, by default under `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`. Installation and restore preserve live state and cache. Ordinary startup stays offline with `install.missing = false` and `checker.enabled = false`. Never invoke `nvim --headless "+Lazy! sync" +qa` during installation or updates. See the [installer contract](docs/PRD.md#installer-contract).
+The installer verifies `HEAD` SHAs and loadability for all 16 Core repositories and the selected Tier-2 repositories against the read-only `lazy-lock.json` in staging. It then backs up the affected XDG configuration and plugin directories outside the checkout, by default under `${XDG_STATE_HOME:-$HOME/.local/state}/azalea-backups/<id>`. Installation and restore preserve live state and cache. Ordinary startup stays offline with `install.missing = false` and `checker.enabled = false`. Never invoke `nvim --headless "+Lazy! sync" +qa` during installation or updates. See the [installer contract](docs/PRD.md#installer-contract).
 
 <a name="readme-design"></a>
 
 ## Project Design
 
-Azalea.nvim [`v0.2.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.2.0) adds C/C++ intelligence, Git workflows and optional plugins for Linux x86-64. See the [release notes and test results](docs/V0.2_RELEASE.md).
+Azalea.nvim [`v0.3.0`](https://github.com/poryatlas/azalea.nvim/releases/tag/v0.3.0) adds a project tree, symbol outlines and call navigation for Linux x86-64. See the [release notes and test results](docs/V0.3_RELEASE.md).
 
-1. **`v0.2` editor.** Azalea uses Neovim 0.12+ and standalone `folke/lazy.nvim` without inheriting a distribution. Defaults include `mouse = ""`, copy-only OSC 52 over SSH, `autoformat = false`, and a large-file reading mode. Tool bindings preserve the global `PATH`. `:checkhealth azalea` checks dependencies with timeouts and starts no daemons.
-2. **Reading and editing.** The [development checkout](#readme-reading) adds keyboard navigation, on-demand previews and project search to the C/C++ and Git workflows.
+1. **Editor defaults.** Azalea uses Neovim 0.12+ and standalone `folke/lazy.nvim` without inheriting a distribution. Defaults include `mouse = ""`, copy-only OSC 52 over SSH, `autoformat = false`, and a large-file reading mode. Tool bindings preserve the global `PATH`. `:checkhealth azalea` checks dependencies with timeouts and starts no daemons.
+2. **Reading and editing.** Use the [reading shortcuts](#readme-reading) to follow a call, preview a definition or search across the project without leaving Neovim.
 
 <a name="readme-platforms"></a>
 
@@ -55,7 +55,7 @@ Official `tree-sitter-cli` binaries can require `GLIBC_2.35`–`GLIBC_2.39`, and
 
 ## C/C++ and Git
 
-After installing `v0.2`, keep the same `NVIM_APPNAME` and XDG environment. Run this separate step from the checkout with Git, tar and a C compiler (default `cc`). It fetches pinned grammar sources unless you supply an [offline cache](specs/002-v02-editor/quickstart.md).
+After installation, keep the same `NVIM_APPNAME` and XDG environment. Run this separate step from the checkout with Git, tar and a C compiler (default `cc`). It fetches pinned grammar sources unless you supply an [offline cache](CONTRIBUTING.md#contributing-verification).
 
 ```sh
 nvim --headless -u NONE -i NONE --noplugin -l scripts/parsers.lua
@@ -87,15 +87,15 @@ Move between hunks with `]c` and `[c`. Use `<Space>hp` to preview a hunk (`Esc` 
 
 <a name="readme-reading"></a>
 
-## Reading code in the v0.3 development checkout
+## Reading and navigating code
 
-The install example above uses the released `v0.2.0`. In this checkout, `nvim .` opens a read-only Devon tree. Press `l` to expand, `h` to collapse, `Enter` to open and `q` to close. Press `P` to pin the tree or outline and `Tab` to switch between them. Session saves omit sidebars.
+`nvim .` opens the read-only Devon project tree. Press `l` to expand, `h` to collapse, `Enter` to open and `q` to close. Press `P` to pin the tree or outline and `Tab` to switch between them. Session saves omit sidebars.
 
 | Task | Keys |
 | --- | --- |
 | Browse files or symbols | `<Space>e` opens the project tree. `<Space>co` opens the outline. `<Space>fs` searches symbols. |
 | Read C/C++ | `<Space>ch` switches header and source. `<Space>cz` folds function bodies or restores previous folds with the C/C++ parsers installed. |
-| Follow calls | `<Space>ci` lists callers, `<Space>cu` lists callees and `<Space>cl` resumes the last tree. Expand one branch at a time. |
+| Follow calls | `<Space>ci` lists callers, `<Space>cu` lists callees and `<Space>cl` resumes the last tree. Expand one branch at a time. Each direction requires support from the language server. |
 | Jump or preview | `gd` uses LSP when available. `<Space>cm` finds implementations. Both jump to a single location and list multiple hits. `<Space>cp` previews a definition. Press again to focus it, even while waiting for the server. `Esc` cancels or closes the preview. |
 | Inspect references | `<Space>cr` groups references by file even for a single hit. Use `p` to toggle preview. In reference and implementation lists, `Alt-q` sends a location or a whole file group to a new Quickfix list. `:colder` returns to the previous list. |
 | Get back to a location | `<Space>fj` searches jumps, `<Space>fm` marks and `<Space>fo` recent files. `Ctrl-O` and `Ctrl-I` keep their native behavior. |
@@ -113,7 +113,7 @@ In project search, press `Alt-d` to switch directories, `Alt-t` for filename pat
 
 Auto-save and auto-restore are separate opt-ins. Visiting files directly leaves the project snapshot intact unless you restore a session. A bare interactive start can restore the newest session. `<Space>sl` always loads the manual save.
 
-Set `features.oil = true` in [local settings](docs/PRD.md#local-configuration) to edit directories with `-`. Otherwise `-` retains its Vim motion. The existing plugin lock is unchanged.
+Set `features.oil = true` in [local settings](docs/PRD.md#local-configuration) to edit directories with `-`. Otherwise `-` retains its Vim motion. See [what changed since v0.2](docs/V0.3_RELEASE.md#migration) for the other key bindings.
 
 <a name="readme-ui"></a>
 
@@ -134,11 +134,11 @@ Azalea pins [`poryatlas/devon.nvim` `v0.2.1`](https://github.com/poryatlas/devon
 
 | Tier | Unique Git repositories | Default |
 | --- | --- | --- |
-| [Core](docs/PRD.md#tier-1) | 16 | Installed by default. The 9 pins from `v0.1` are unchanged. `v0.2` adds 7. |
+| [Core](docs/PRD.md#tier-1) | 16 | Installed by default. All 16 pins are unchanged from `v0.2.0`. |
 | [First-class opt-in](docs/PRD.md#tier-2) | 12 | Off. 4 same-repo `mini.nvim` modules are also opt-in. |
 | [External tool catalog](docs/PRD.md#tier-3) | 4 | Off. Native-terminal TUIs and the monorepo packaging pattern add 0 repositories. |
 
-The existing matrix covers **32 unique Git plugin repositories**. The current lock covers 28. Tier-2 installation is opt-in. Tier 3 remains outside the v0.3 scope. Neovim built-ins, same-repo modules, Tree-sitter parser artifacts, and external CLIs are counted separately. Configure browsing, completion, key hints, sessions and toolchains in the gitignored `lua/azalea/local.lua`. See the [local configuration schema](docs/PRD.md#local-configuration).
+The existing matrix covers **32 unique Git plugin repositories**. The current lock covers 28. Tier-2 installation is opt-in. The installer skips Tier 3. Neovim built-ins, same-repo modules, Tree-sitter parser artifacts, and external CLIs are counted separately. Configure browsing, completion, key hints, sessions and toolchains in the gitignored `lua/azalea/local.lua`. See the [local configuration schema](docs/PRD.md#local-configuration).
 
 <a name="readme-roadmap"></a>
 

@@ -110,17 +110,17 @@ fix(ssh): restore clipboard forwarding
 
 ## 验证与双语文档
 
-复验 `v0.1.0` 时，请核对[标签对应的提交与锁文件摘要](docs/V0.1_RELEASE.zh-CN.md#release-record)。复验 `v0.2.0` 时，请先核对[发布标签与锁文件摘要](docs/V0.2_RELEASE.zh-CN.md#release-record)，再遵循 [CI 工作流](.github/workflows/ci.yml)。在仓库根目录用 StyLua 2.1.0 执行 `stylua --check .`，保持两个空格缩进。对 `install.sh`、`tests/*.sh` 和 POSIX 钩子逐个执行 `sh -n`。仅运行单元测试无需插件镜像，需可用的 Neovim 和 Linux 网络命名空间。
+复验发布版本时，请核对对应的标签与锁文件摘要（[v0.1.0](docs/V0.1_RELEASE.zh-CN.md#release-record)、[v0.2.0](docs/V0.2_RELEASE.zh-CN.md#release-record)、[v0.3.0](docs/V0.3_RELEASE.zh-CN.md#release-record)），再按该版本的 [CI 工作流](.github/workflows/ci.yml)执行。在仓库根目录用 StyLua 2.1.0 执行 `stylua --check .`，保持两个空格缩进。对 `install.sh`、`tests/*.sh` 和 POSIX 钩子逐个执行 `sh -n`。仅运行单元测试无需插件镜像，需可用的 Neovim 和 Linux 网络命名空间。
 
 ```sh
 unshare -rn true && sh tests/run.sh --unit
 ```
 
-完整验证前，请按[验收指南](specs/002-v02-editor/quickstart.md)将 `NVIM_0120`、`NVIM_0126`、`NVIM_0130` 分别设为 Neovim `0.12.0`（最低）、`0.12.6`（参考）和 `0.13.0`（兼容性验证）的绝对路径，导出 `AZALEA_PLUGIN_CACHE`，指向仓库外含 28 个 `<name>.git` 裸镜像的绝对路径。安装脚本也读取此变量。若需联网准备镜像，可指定一个尚不存在且父目录已存在的缓存目录，单独执行 `"$NVIM_0120" --headless -u NONE -i NONE --noplugin -l tests/prepare.lua`。测试使用独立的 `NVIM_APPNAME` 和临时 XDG 根目录，在断网环境中验证 `VimEnter` 后的行为。
+完整验证前，请将 `NVIM_0120`、`NVIM_0126`、`NVIM_0130` 分别设为 Neovim `0.12.0`（最低）、`0.12.6`（参考）和 `0.13.0`（兼容性验证）的绝对路径，导出 `AZALEA_PLUGIN_CACHE`，指向仓库外含 28 个 `<name>.git` 裸镜像的绝对路径。安装脚本也读取此变量。若需联网准备镜像，可指定一个尚不存在且父目录已存在的缓存目录，单独执行 `"$NVIM_0120" --headless -u NONE -i NONE --noplugin -l tests/prepare.lua`。测试使用独立的 `NVIM_APPNAME` 和临时 XDG 根目录，在断网环境中验证 `VimEnter` 后的行为。
 
 另外将 `AZALEA_PARSER_CACHE` 导出为仓库外尚不存在的绝对目录，先联网运行 `"$NVIM_0120" --headless -u NONE -i NONE --noplugin -l scripts/parsers.lua --prepare`。解析器需要 tar 和 C 编译器。真实项目测试需要 CMake、C/C++ 编译器、clangd 和 clang-format。请安装 ccls 和 ShellCheck 以覆盖额外场景。
 
-升级回归使用 Neovim `0.12.6`。请确保本地 Git 历史包含 [`v0.1.0` 的发布提交](docs/V0.1_RELEASE.zh-CN.md#release-record)，以便离线导出旧版安装器。
+升级回归使用 Neovim `0.12.6`。请确保本地 Git 历史包含 [v0.1.0](docs/V0.1_RELEASE.zh-CN.md#release-record) 和 [v0.2.0](docs/V0.2_RELEASE.zh-CN.md#release-record) 的发布提交。测试会离线导出两版安装器，检查回退，并确认从 Oil 切换到项目树后仍能使用 v0.2 的本地配置和双分屏会话。
 
 ```sh
 (
@@ -138,7 +138,7 @@ unshare -rn true && sh tests/run.sh --unit
 )
 ```
 
-计时脚本测量首次打开项目树和文件预览的耗时，包含预览延迟。提供解析器缓存后，还会测量生成的 C++ 文件的 500 行精简大纲、1,000 行完整大纲、文件未修改时重开大纲，以及 100,000 行 C 文件的首次重绘和跳到末行。记录主机和负载。在终端中首屏出现后立即输入按键，检查是否有延迟出现的卡顿。
+计时脚本测量首次打开项目树和文件预览的耗时，包含预览延迟。提供解析器缓存后，还会测量生成的 C++ 文件的 500 行精简大纲、1,000 行完整大纲、文件未修改时重开大纲，以及 100,000 行 C 文件的首次重绘和跳到末行。记录主机和负载。设置 `AZALEA_PARSER_CACHE` 后，PTY 测试在首行出现时立即发送 `G`，分别测量直连和 tmux 下到末行显示的耗时。真实语言服务测试会检查跨文件定义预览、引用分组和调用关系。请单独记录服务器不支持的调用方向。
 
 在 40 列、12 行的终端内，在浮动大纲按 `p`，确认选中的源码行可见。快速切换预览、关闭并重新打开大纲，检查选中项，再按 `r` 刷新。在服务器返回前连按两次 `<Space>cp`，预期只发一次请求并进入预览。分别在等待期间按 `Esc` 或切换分屏，确认迟到的结果不会抢走焦点。
 
