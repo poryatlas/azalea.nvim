@@ -6,6 +6,8 @@ export NVIM_BIN="${NVIM_BIN:-nvim}"
 export AZALEA_ROOT="$(CDPATH='' cd -P -- "$(dirname -- "$0")/.." && pwd)"
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/azalea-live.XXXXXXXX")
 trap 'rm -rf -- "$tmp"' EXIT
+# Compare the same physical project paths that the LSP clients use.
+tmp=$(realpath -- "$tmp")
 unset VIMINIT EXINIT VIM VIMRUNTIME NVIM NVIM_LOG_FILE AZALEA_BACKUP_ROOT LUA_PATH LUA_CPATH LUA_INIT
 export HOME="$tmp/home" XDG_RUNTIME_DIR="$tmp/run" NVIM_APPNAME=azalea-live
 export XDG_CONFIG_HOME="$tmp/config" XDG_DATA_HOME="$tmp/data" XDG_STATE_HOME="$tmp/state" XDG_CACHE_HOME="$tmp/cache"
