@@ -78,7 +78,7 @@ Set `install.missing = false` and `checker.enabled = false` in `lazy.nvim`. Ordi
 | Global `vim.ui.input` and `vim.ui.select` | Use Core `mini.input` for the global floating `vim.ui.input` prompt (waiting for user submission while keeping editor events and background subprocess log streaming responsive). Register Core `fzf-lua` with `{ no_hide = true }` so Escape delivers `(nil, nil)` exactly once. Both adapters add zero repositories. |
 | Notifications and progress | Devon delegates one-shot messages to the configured notification renderer and tracks concurrent keyed progress. The most recently updated item appears in a single `mini.statusline` segment with a count of other active items. The segment displays LSP and tool-action progress and escapes literal `%`. `mini.statusline.section_lsp()` reports only the attached client count. Opt-in `mini.notify` is compact and borderless with `lsp_progress.enable = false` to avoid token collisions across same-name clients. |
 
-On narrow screens, simplify the statusline while keeping Oil, Aerial, the Git index and the shared terminal easy to identify. Reserve one sign column in regular files so diagnostics and Git signs do not shift the text. Use high contrast for the selected completion item with Catppuccin.
+On narrow screens, simplify the statusline while keeping Oil, Aerial, the Git index and the shared terminal easy to identify. Reserve one sign column in regular files so diagnostics and Git signs do not shift the text. Use high contrast for the selected completion item with Catppuccin. Use upright standard Unicode artwork for the flowering tree, Azalea wordmark, and stone well, with a display-width-safe ASCII fallback and transparent welcome backgrounds. In RGB and 256-color terminals, derive three levels of statusline surfaces and readable semantic badges, including mode colors, from the active colorscheme even when `background` differs from the palette. Set explicit statusline backgrounds without inherited reverse video. Keep the background continuous for flat and connected styles (`powerline`, `slant`, `blocks`). Use intentional canvas gaps for `bubbles`. Give the filename and status flags priority over secondary metadata such as long Git branch names and symbol context.
 
 Show `[Large]` in large-file mode independently of the read-only flag. For files under the window's working directory, use relative paths even after an Oil rename, or just the filename in narrow splits. Let `Esc` close LSP hover documentation from the source window or the hover itself without replacing user mappings.
 
@@ -187,6 +187,7 @@ Load optional overrides from gitignored `lua/azalea/local.lua`. Core supplies th
 | --- | --- |
 | `colorscheme` | Unset by default (defaults to `catppuccin-mocha` on confirmed RGB terminals). Selecting any `catppuccin*` flavor keeps the Core Catppuccin provider enabled under the truecolor gate; selecting a non-Catppuccin scheme disables the Core Catppuccin spec and applies the override. |
 | `icon_style` | `"ascii"` by default. Choose `"glyph"` explicitly. |
+| `statusline.style` | Defaults to `"powerline"`. With `icon_style = "glyph"`, accepts `"powerline"`, `"slant"`, `"bubbles"`, or `"blocks"`. ASCII mode always uses flat blocks. Invalid values produce a warning and restore the default. |
 | `autoformat` | Defaults to `false`. Opt in to format ordinary writable C/C++ files before saving. Skip large and plain reads. |
 | `largefile` | Optional threshold table `{ max_bytes = 1048576, max_lines = 25000 }` (1 MiB or 25,000 lines, inclusive) for the automatic large-file reading tier. |
 | `features.*` | All default to `false`. Includes 12 opt-in repositories, 4 shared modules, `osc52_bidirectional`, `oil` and `window_keys`. Window keys add Normal-mode `Ctrl-H/J/K/L`, `<leader>-`, `<leader>\|` and `<leader>we`. |
@@ -205,6 +206,7 @@ Load optional overrides from gitignored `lua/azalea/local.lua`. Core supplies th
 return {
   colorscheme = nil,
   icon_style = "ascii",
+  statusline = { style = "powerline" },
   autoformat = false,
   largefile = {
     max_bytes = 1048576,

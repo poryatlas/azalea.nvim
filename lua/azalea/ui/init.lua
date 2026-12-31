@@ -35,8 +35,13 @@ function M.status(opts)
   return require("devon").status(opts)
 end
 
-function M.status_segment()
-  return M.initialized and M.status({ escape_statusline = true }) or ""
+function M.status_segment(max_width)
+  return M.initialized
+      and M.status({
+        escape_statusline = true,
+        max_width = type(max_width) == "number" and max_width or nil,
+      })
+    or ""
 end
 
 local function register_select()

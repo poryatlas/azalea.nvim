@@ -9,6 +9,52 @@ local function write(path, text)
   assert(fn.writefile({ text }, path) == 0)
 end
 
+local function statusline_preferences()
+  local config = require("azalea.config")
+  eq("ascii", config.options.icon_style)
+  eq("powerline", config.options.statusline.style)
+
+  local root = assert(uv.fs_mkdtemp(vim.env.HOME .. "/statusline.XXXXXX"))
+  local path = root .. "/lua/azalea/local.lua"
+  local function load(profile)
+    write(path, "return " .. profile)
+    local opts = config.load({ config_root = root })
+    eq("loaded", config.state)
+    return opts
+  end
+  local ok, err = xpcall(function()
+    for _, icons in ipairs({ "ascii", "glyph" }) do
+      for _, style in ipairs({ "powerline", "slant", "bubbles", "blocks" }) do
+        local opts = load(("{ icon_style = %q, statusline = { style = %q } }"):format(icons, style))
+        eq(icons, opts.icon_style)
+        eq(style, opts.statusline.style)
+        eq({}, config.diagnostics)
+      end
+    end
+    eq("powerline", load("{ statusline = {} }").statusline.style)
+    eq({}, config.diagnostics)
+
+    local function invalid(value, message)
+      local opts = load("{ autoformat = true, statusline = " .. value .. " }")
+      eq(true, opts.autoformat)
+      eq("powerline", opts.statusline.style)
+      eq({ { level = "warn", message = message } }, config.diagnostics)
+    end
+    invalid('"slant"', "statusline expected a table")
+    invalid('{ shape = "round" }', "statusline.shape expected a supported preference and value")
+    for _, value in ipairs({ '"unknown"', "false", "42", "{}", '"Powerline"' }) do
+      invalid("{ style = " .. value .. " }", "statusline.style expected powerline or slant or bubbles or blocks")
+    end
+
+    eq("bubbles", load('{ statusline = { style = "bubbles" } }').statusline.style)
+    eq("powerline", config.load().statusline.style)
+    eq({}, config.diagnostics)
+  end, debug.traceback)
+  eq(0, fn.delete(root, "rf"))
+  config.load()
+  assert(ok, err)
+end
+
 local function unit()
   local manifest = require("azalea.plugin_manifest")
   local pins = vim.json.decode(table.concat(fn.readfile(vim.env.AZALEA_ROOT .. "/lazy-lock.json"), "\n"))
@@ -712,6 +758,7 @@ local function check_profile(case)
     eq(500, opts.largefile.max_lines)
     eq(false, opts.features.mini_ai)
     eq("glyph", MiniIcons.config.style)
+    eq(true, MiniStatusline.config.use_icons)
     local root = assert(uv.fs_realpath(vim.env.HOME))
     eq(nil, opts.projects[root].cpp_lsp)
     local resolve = require("azalea.core.toolchains").resolve
@@ -767,6 +814,7 @@ local function check_profile(case)
     end
   end
   eq("ascii", MiniIcons.config.style)
+  eq(false, MiniStatusline.config.use_icons)
   eq(false, opts.autoformat)
   assert(not MiniAi and not MiniPairs and not MiniTabline and not MiniNotify)
   for _, hook in ipairs(api.nvim_get_autocmds({ event = "BufWritePre" })) do
@@ -825,6 +873,7 @@ if vim.env.AZALEA_SCENARIO then
   return check_profile(vim.env.AZALEA_SCENARIO)
 end
 
+statusline_preferences()
 if vim.env.AZALEA_TEST_SUITE == "unit" then
   unit()
 else

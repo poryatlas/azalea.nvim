@@ -18,24 +18,89 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 OSC52 = re.compile(rb"\x1b\]52;([^;]*);([^\x1b\x07]*)(?:\x1b\\|\x07)")
+ANSI_TOKEN = re.compile(
+    r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|"
+    r"\x1bP[^\x1b]*\x1b\\|\x1b[ -/]*[@-~]|[\x00-\x1f\x7f]|[^\x00-\x1f\x7f]+"
+)
+WELCOME_SHORTCUTS = ("Find files", "Search text", "Project tree", "Show shortcuts")
+WELCOME_COMMON_GROUPS = {"Petal", "Title", "Version", "Key", "Action"}
+WELCOME_SCENE_GROUPS = {"Logo", "TreeLeaf", "TreeTrunk", "WellRim", "WellWall", "Horizon"}
 DRIVER = r"""
+local api = vim.api
 local serial = 0
+local welcome_resize
+
+local function welcome_extmarks()
+  local ns = api.nvim_get_namespaces().AzaleaWelcome
+  local marks = ns and api.nvim_buf_get_extmarks(0, ns, 0, -1, { details = true }) or {}
+  local details = marks[1] and marks[1][4] or {}
+  local virtual = details.virt_lines or {}
+  local groups, lines, widths, logo_widths = {}, {}, {}, {}
+  for i, virtual_line in ipairs(virtual) do
+    local chunks = {}
+    for _, chunk in ipairs(virtual_line) do
+      local group = chunk[2]
+      chunks[#chunks + 1] = chunk[1]
+      if group then groups[group] = (groups[group] or 0) + 1 end
+      if group == "AzaleaWelcomeLogo" then
+        logo_widths[#logo_widths + 1] = vim.fn.strdisplaywidth(chunk[1])
+      end
+    end
+    lines[i] = table.concat(chunks)
+    widths[i] = vim.fn.strdisplaywidth(lines[i])
+  end
+  return { count = #marks, virt_lines = #virtual, leftcol = details.virt_lines_leftcol == true,
+    groups = groups, text = table.concat(lines, "\n"), widths = widths, logo_widths = logo_widths }
+end
+
 function az_report(ui)
   local report = { ui = ui, mouse = vim.o.mouse, clipboard = vim.o.clipboard, errors = vim.v.errmsg,
-    lines = vim.api.nvim_buf_get_lines(0, 0, -1, false), provisioned = vim.g.azalea_provisioned,
+    lines = api.nvim_buf_get_lines(0, 0, -1, false), provisioned = vim.g.azalea_provisioned,
     term = vim.env.TERM, tmux = vim.env.TMUX ~= nil,
-    welcome = vim.b.azalea_welcome == true, modified = vim.bo.modified }
+    welcome = vim.b.azalea_welcome == nil and vim.NIL or vim.b.azalea_welcome,
+    welcome_extmarks = welcome_extmarks(), modified = vim.bo.modified,
+    window = { width = api.nvim_win_get_width(0), height = api.nvim_win_get_height(0) } }
   local file = vim.env.HOME .. "/report" .. serial
   vim.fn.writefile({vim.json.encode(report)}, file .. ".tmp")
   assert(vim.uv.fs_rename(file .. ".tmp", file))
   serial = serial + 1
 end
-vim.api.nvim_create_autocmd("VimEnter", {once = true, callback = vim.schedule_wrap(function()
+local function report_size()
+  az_report({ rows = vim.o.lines, columns = vim.o.columns })
+end
+
+local function report_statusline()
+  vim.cmd("redraw!")
+  local row = vim.o.lines - vim.o.cmdheight
+  local cells = {}
+  for col = 1, vim.o.columns do
+    cells[col] = vim.fn.screenstring(row, col)
+  end
+  local function background(name)
+    return api.nvim_get_hl(0, { name = "AzaleaStatus" .. name, link = false, create = false }).ctermbg
+  end
+  az_report({ rows = vim.o.lines, columns = vim.o.columns, row = row, text = table.concat(cells),
+    scheme = vim.g.colors_name, rgb = vim.o.termguicolors, background = vim.o.background,
+    colors = { panel = background("Base"), alternate = background("PanelAlt"), mode = background("ModeNormal") } })
+end
+
+api.nvim_create_autocmd("VimEnter", {once = true, callback = vim.schedule_wrap(function()
   assert(vim.v.vim_did_enter == 1)
-  az_report()
+  if vim.g.azalea_pty_statusline then
+    report_statusline()
+    return
+  end
+  if vim.b.azalea_welcome then
+    welcome_resize = api.nvim_create_autocmd("VimResized", {
+      callback = vim.schedule_wrap(report_size),
+    })
+    api.nvim_create_autocmd("InsertLeave", {
+      once = true, callback = vim.schedule_wrap(function() az_report() end),
+    })
+  end
+  report_size()
 end)})
 
-local api = vim.api
 local console, original, detail
 local function snapshot(event)
   local layout = console.layout
@@ -54,6 +119,7 @@ local function snapshot(event)
 end
 
 function az_layout()
+  api.nvim_del_autocmd(welcome_resize)
   original = api.nvim_get_current_win()
   console = dofile(vim.env.AZALEA_ROOT .. "/tests/fixtures/standalone_console.lua").open()
   assert(console.layout:pane("detail"):focus())
@@ -178,10 +244,55 @@ def terminal(home, command, env, tmux):
                 os.waitpid(pid, 0)
 
 
+def assert_welcome(state, layout, *, lines, modified):
+    assert state["modified"] == modified and state["lines"] == lines, state
+    extmarks = state["welcome_extmarks"]
+    if layout == "hidden":
+        assert state["welcome"] is None and extmarks["count"] == extmarks["virt_lines"] == 0, state
+        return
+
+    assert state["welcome"] is True and extmarks["count"] == 1 and extmarks["leftcol"], state
+    groups = WELCOME_COMMON_GROUPS | ({"Rule"} if layout == "compact" else WELCOME_SCENE_GROUPS)
+    actual = extmarks["groups"]
+    assert {"AzaleaWelcome" + group for group in groups} <= actual.keys(), state
+    assert actual["AzaleaWelcomeKey"] == actual["AzaleaWelcomeAction"] == 4, state
+    assert all(label in extmarks["text"] for label in ("Azalea.nvim", *WELCOME_SHORTCUTS)), state
+    width, height = state["window"]["width"], state["window"]["height"]
+    assert extmarks["virt_lines"] == height - 1, state
+    if layout == "large":
+        block_width, block_height, nonempty = 98, 22, 20
+        assert extmarks["logo_widths"] == [47] * 5, state
+    elif layout == "standard":
+        block_width, block_height, nonempty = 52, 14, 12
+        assert extmarks["logo_widths"] == [23] * 3, state
+    else:
+        assert not {"AzaleaWelcomeLogo", "AzaleaWelcomeHorizon"} & actual.keys(), state
+        block_width, block_height, nonempty = 34, 7, 6
+    widths = extmarks["widths"]
+    occupied = [i for i, row_width in enumerate(widths) if row_width]
+    top = (height - 1 - block_height) // 2
+    assert len(occupied) == nonempty and occupied[0] == top and occupied[-1] == top + block_height - 1, state
+    assert all(widths[i] == (width - block_width) // 2 + block_width for i in occupied), state
+
+
+def assert_welcome_size(state, rows, columns, expected_layout):
+    assert state["ui"] == {"rows": rows, "columns": columns}, state
+    width, height = state["window"]["width"], state["window"]["height"]
+    if width >= 106 and height >= 30:
+        layout = "large"
+    elif width >= 56 and height >= 19:
+        layout = "standard"
+    elif width >= 36 and height >= 12:
+        layout = "compact"
+    else:
+        layout = "hidden"
+    assert layout == expected_layout, state
+    assert_welcome(state, layout, lines=[""], modified=False)
+
+
 def exercise(home, fd, tmux):
     output = bytearray()
     cases = [
-        (b"iabcdef\rxyz123\rEND\x1b", ["abcdef", "xyz123", "END"], None),
         (b"ggyyGp", ["abcdef", "xyz123", "END", "abcdef"], None),
         (b'gg0vl"+y', None, b"ab"),
         (b'3G0vl"*y', None, b"EN"),
@@ -222,8 +333,24 @@ def exercise(home, fd, tmux):
         return state
 
     initial = step(b"")
-    assert initial["welcome"] and not initial["modified"] and initial["lines"] == [""], initial
+    assert_welcome_size(initial, 32, 120, "large")
     assert b"Azalea.nvim" in output and b"Find files" in output, output[-500:]
+
+    # Observe resize and first input without issuing a command that dismisses the welcome screen.
+    assert_welcome_size(step((16, 40)), 16, 40, "compact")
+    assert_welcome_size(step((10, 30)), 10, 30, "hidden")
+    redraw_start = len(output)
+    assert_welcome_size(step((24, 80)), 24, 80, "standard")
+    restored = output[redraw_start:]
+    assert b"Azalea.nvim" in restored and b"Find files" in restored, restored[-500:]
+
+    inserted = ["abcdef", "xyz123", "END"]
+    state = step(b"iabcdef\rxyz123\rEND\x1b")
+    assert_welcome(state, "hidden", lines=inserted, modified=True)
+    state = step((32, 120))
+    assert state["ui"] == {"rows": 32, "columns": 120}, state
+    assert_welcome(state, "hidden", lines=inserted, modified=True)
+
     for keys, lines, payload in cases:
         if payload is not None:
             copies.append(payload)
@@ -291,6 +418,167 @@ def exercise(home, fd, tmux):
             assert ui["prompt"] and not ui["origin"] and state["lines"] == ["azdraft"], state
         else:
             assert ui["origin"] and not any(state["lines"]), state
+
+
+def statusline_cells(output, rows, columns, target_row):
+    """Track cursor and SGR state for the controlled, ASCII-only redraw."""
+    row = col = 1
+    reverse = False
+    background = None
+    cells = [None] * columns
+    reversed_writes = 0
+
+    def erase(start, end):
+        cells[start - 1:end] = [(" ", background)] * (end - start + 1)
+
+    for match in ANSI_TOKEN.finditer(output.decode("utf-8")):
+        token = match.group()
+        if token.startswith("\x1b["):
+            parameters, command = token[2:-1], token[-1]
+            if not re.fullmatch(r"[0-9;:]*", parameters):
+                continue  # Private and intermediate CSI sequences do not paint cells.
+            fields = parameters.split(";")
+            if command == "m":
+                remaining = iter(fields)
+                for field in remaining:
+                    code, *subparams = field.split(":")
+                    code = int(code or 0)
+                    if code == 0:
+                        reverse = False
+                        background = None
+                    elif code == 7:
+                        reverse = True
+                    elif code == 27:
+                        reverse = False
+                    elif code in (38, 48, 58):
+                        # Consume the operands, which can themselves contain 0, 7 or 27.
+                        kind = int(subparams[0] if subparams else next(remaining))
+                        assert kind in (2, 5), token
+                        size = 1 if kind == 5 else 3
+                        values = subparams[-size:] if subparams else [next(remaining) for _ in range(size)]
+                        color = int(values[0]) if kind == 5 else tuple(map(int, values))
+                        if code == 48:
+                            background = color
+                    elif 40 <= code <= 47:
+                        background = code - 40
+                    elif 100 <= code <= 107:
+                        background = code - 92
+                    elif code == 49:
+                        background = None
+                continue
+
+            arg = int(fields[0] or 0)
+            count = arg or 1
+            if command in ("H", "f"):
+                row, col = count, int(fields[1] or 1) if len(fields) > 1 else 1
+            elif command == "d":
+                row = count
+            elif command == "G":
+                col = count
+            elif command in ("A", "F"):
+                row = max(1, row - count)
+                if command == "F":
+                    col = 1
+            elif command in ("B", "E"):
+                row = min(rows, row + count)
+                if command == "E":
+                    col = 1
+            elif command == "C":
+                col = min(columns, col + count)
+            elif command == "D":
+                col = max(1, col - count)
+            elif command == "X" and row == target_row:
+                cursor = min(col, columns)
+                erase(cursor, min(columns, cursor + count - 1))
+            elif command in ("J", "K") and arg in (0, 1, 2):
+                # CSI 3 J only clears scrollback.
+                if row == target_row:
+                    cursor = min(col, columns)
+                    erase(cursor if arg == 0 else 1, cursor if arg == 1 else columns)
+                elif command == "J" and (
+                    arg == 2 or (arg == 0 and row < target_row) or (arg == 1 and row > target_row)
+                ):
+                    erase(1, columns)
+        elif token == "\r":
+            col = 1
+        elif token == "\n":
+            row = min(rows, row + 1)
+        elif token == "\b":
+            col = max(1, col - 1)
+        elif token == "\t":
+            col = min(columns, ((col - 1) // 8 + 1) * 8 + 1)
+        elif token[0] >= " " and token[0] != "\x7f":
+            for char in token:
+                if col > columns:
+                    row, col = min(rows, row + 1), 1
+                if row == target_row:
+                    cells[col - 1] = (char, background)
+                    if reverse:
+                        reversed_writes += 1
+                col += 1
+    return cells, reversed_writes
+
+
+def check_statusline_cells():
+    cells, reversals = statusline_cells(b"\x1b[31;1H\x1b[7m\x1b[3J\x1b[27mOK", 32, 120, 31)
+    assert reversals == 0 and cells == [("O", None), ("K", None)] + [None] * 118
+
+    cells, reversals = statusline_cells(
+        b"\x1b[30;1H\x1b[7mOther row\x1b[27m\x1b[31;1H"
+        b"\x1b[38;5;7m\x1b[48;5;27m\x1b[38;2;7;0;27mOK",
+        32, 120, 31,
+    )
+    assert reversals == 0 and cells[:2] == [("O", 27), ("K", 27)]
+
+    for erase in (b"\x1b[2K", b"\x1b[0K", b"\x1b[2J"):
+        cells, reversals = statusline_cells(b"\x1b[31;1H\x1b[7m" + erase + b"\x1b[27mOK", 32, 120, 31)
+        assert reversals == 0 and cells == [("O", None), ("K", None)] + [(" ", None)] * 118, erase
+
+    _, reversals = statusline_cells(b"\x1b[31;1H\x1b[7m Normal ", 32, 120, 31)
+    assert reversals == len(" Normal ")
+
+
+def exercise_statusline(home, env):
+    fixture = home / "statusline.txt"
+    fixture.write_text("Statusline fixture\n")
+    env = env.copy()
+    env.pop("COLORTERM", None)
+    report = home / "report0"
+    for background in ("dark", "light"):
+        report.unlink(missing_ok=True)
+        command = [env.get("NVIM_BIN", "nvim"), "-i", "NONE", fixture.name, "-c",
+                   f"set laststatus=2 cmdheight=1 notermguicolors background={background}"
+                   " | colorscheme default | let g:azalea_pty_statusline = 1"]
+        with terminal(home, command, env, False) as fd:
+            output = bytearray()
+            deadline = time.monotonic() + 6
+            while True:
+                assert time.monotonic() < deadline, (background, output[-500:])
+                if select.select([fd], [], [], 0.1)[0]:
+                    output.extend(os.read(fd, 65536))
+                elif report.exists():
+                    break
+
+        state = json.loads(report.read_text())
+        assert state["provisioned"] and not state["errors"] and state["term"] == "xterm-256color", state
+        ui = state["ui"]
+        assert ui["scheme"] == "default" and ui["rgb"] is False and ui["background"] == background, ui
+        cells, reversals = statusline_cells(output, ui["rows"], ui["columns"], ui["row"])
+        assert reversals == 0, (background, f"{reversals} reverse-video writes to statusline cells")
+        assert all(cell is not None for cell in cells), (background, cells)
+        text = "".join(char for char, _ in cells)
+        assert text == ui["text"] and text.startswith(" Normal ") and fixture.name in text, (ui, text)
+        panel, alt, mode = (ui["colors"][key] for key in ("panel", "alternate", "mode"))
+        assert all(isinstance(index, int) and 16 <= index <= 255 for index in (panel, alt, mode)), ui
+        assert len({panel, alt, mode}) == 3, ui
+        colors = [index for _, index in cells]
+        assert set(colors) == {panel, alt, mode}, (ui, colors)
+        assert colors[:len(" Normal ")] == [mode] * len(" Normal "), (ui, colors)
+        start = text.index(fixture.name)
+        assert colors[start:start + len(fixture.name)] == [panel] * len(fixture.name), (ui, colors)
+        print(f"PASS direct PTY default {background} 256-color statusline, zero reverse-video cells "
+              f"(panel {panel}, alternate {alt}, mode {mode})", flush=True)
+    report.unlink()
 
 
 def exercise_sessions(home, env):
@@ -361,7 +649,7 @@ def exercise_sessions(home, env):
 
 
 def run(tmux):
-    with tempfile.TemporaryDirectory(prefix="azpty-", dir="/tmp") as directory:
+    with tempfile.TemporaryDirectory(prefix="azpty-") as directory:
         home = Path(directory)
         env = os.environ.copy()
         for key in ("TMUX", "TMUX_PANE", "NVIM", "VIM", "VIMRUNTIME", "EXINIT", "VIMINIT", "NVIM_LOG_FILE",
@@ -383,14 +671,17 @@ def run(tmux):
         command = [env.get("NVIM_BIN", "nvim"), "-i", "NONE"]
         with terminal(home, command, env, tmux) as fd:
             exercise(home, fd, tmux)
-        if not tmux:
-            exercise_sessions(home, env)
         mode = "tmux-256color set-clipboard=on xterm*:clipboard" if tmux else "direct"
-        print(f"PASS PTY OSC 52, Devon reflow and terminal prompt NVIM_NOTTYFAST=1 TERM=xterm-256color {mode}", flush=True)
+        print(f"PASS PTY welcome lifecycle, OSC 52, Devon reflow and terminal prompt "
+              f"NVIM_NOTTYFAST=1 TERM=xterm-256color {mode}", flush=True)
+        if not tmux:
+            exercise_statusline(home, env)
+            exercise_sessions(home, env)
 
 
 if __name__ == "__main__":
     if sys.argv[1:] != ["--isolated"]:
         os.execvp("unshare", ["unshare", "-rn", "--", sys.executable, __file__, "--isolated"])
+    check_statusline_cells()
     run(False)
     run(True)
